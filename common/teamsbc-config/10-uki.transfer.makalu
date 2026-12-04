@@ -3,7 +3,7 @@ ProtectVersion=%A
 
 [Source]
 Type=url-file
-Path=https://updates.teamsbc.net/main/@@DIST_VERSION@@/@@BASEARCH@@/@@IMAGE_ID@@/
+Path=https://updates.teamsbc.net/main/@@BASEARCH@@/@@IMAGE_ID@@/
 MatchPattern=@@IMAGE_ID@@-@v.efi
 
 [Target]

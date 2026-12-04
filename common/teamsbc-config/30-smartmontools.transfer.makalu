@@ -4,7 +4,7 @@ Features=smartmontools
 
 [Source]
 Type=url-file
-Path=https://extensions.teamsbc.net/main/@@DIST_VERSION@@/@@BASEARCH@@/@@IMAGE_ID@@/
+Path=https://extensions.teamsbc.net/main/@@BASEARCH@@/@@IMAGE_ID@@/
 MatchPattern=@@IMAGE_ID@@-@v.smartmontools.sysext.erofs
 
 [Target]

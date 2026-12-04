@@ -2,7 +2,7 @@
 
 Name:           teamsbc-config
 Version:        %{dist_version}
-Release:        25
+Release:        26
 Summary:        Fedora TeamSBC Remix package repositories
 
 License:        MIT
@@ -208,8 +208,7 @@ install -m 644 %{_sourcedir}/pv.feature.makalu %{buildroot}%{_prefix}/lib/sysupd
 
 install -d %{buildroot}%{_prefix}/lib/systemd
 gpg --dearmor < %{_sourcedir}/RPM-GPG-KEY-teamsbc > %{buildroot}%{_prefix}/lib/systemd/import-pubring.pgp
-sed -i -e 's/@@DIST_VERSION@@/%{dist_version}/g' \
-       -e 's/@@BASEARCH@@/%{_arch}/g' \
+sed -i -e 's/@@BASEARCH@@/%{_arch}/g' \
        %{buildroot}%{_prefix}/lib/sysupdate.d/10-uki.transfer.makalu \
        %{buildroot}%{_prefix}/lib/sysupdate.d/20-usr.transfer.makalu \
        %{buildroot}%{_prefix}/lib/sysupdate.d/30-tmux.transfer.makalu \
@@ -361,6 +360,9 @@ if image_id then
 end
 
 %changelog
+* Fri Dec 04 2026 Simon de Vlieger <cmdr@supakeen.com> - %{fedora}-26
+- Use Makalu sysupdate URLs without a Fedora major version directory.
+
 * Sat Nov 21 2026 Simon de Vlieger <cmdr@supakeen.com> - %{fedora}-25
 - Add optional tar, rsync, zip, unzip, file, mtr, tree, and pv extensions.
 
