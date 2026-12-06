@@ -5,7 +5,7 @@
 
 Name:           teamsbc-selinux
 Version:        %{dist_version}
-Release:        10
+Release:        11
 Summary:        TeamSBC SELinux policies 
 
 License:        MIT
@@ -60,6 +60,9 @@ if [ $1 -eq 0 ]; then
 fi
 
 %changelog
+* Sun Dec 6 2026 Simon de Vlieger <cmdr@supakeen.com> - %{fedora}-11
+- Label the shared networkctl binary for the systemd-networkd domain transition.
+
 * Thu Nov 12 2026 Simon de Vlieger <cmdr@supakeen.com> - %{fedora}-10
 - Allow systemd-homed to inspect tmpfs files during UID allocation.
 
