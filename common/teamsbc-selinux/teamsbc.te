@@ -2,6 +2,7 @@ policy_module(teamsbc,1.0)
 
 # Allow systemd to rename files in VFAT partitions,
 # see: https://github.com/teamsbc/distribution/issues/27#issuecomment-4716640670
+# and: https://bugzilla.redhat.com/show_bug.cgi?id=2489103
 require {
 	type dosfs_t;
 	type init_t;
@@ -71,7 +72,8 @@ allow systemd_importd_t fixed_disk_device_t:blk_file { getattr open read write }
 # Allow systemd-sysupdate and systemd-bless-boot (running as init_t) to
 # access removable block devices, including microSD boot media. Sysupdate
 # also needs device ioctls and locking when updating partitions.
-# See: https://github.com/teamsbc/distribution/issues/78
+# see: https://github.com/teamsbc/distribution/issues/78
+# see: https://bugzilla.redhat.com/show_bug.cgi?id=2592550
 require {
 	type removable_device_t;
 	class blk_file { getattr open read write ioctl lock };
