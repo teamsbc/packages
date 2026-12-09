@@ -1,11 +1,11 @@
-#global candidate rc3
+%global candidate rc4
 %global uboot_version %{version}%{?candidate:-%{candidate}}
 # No ELF binaries, only firmware blobs; disable empty debuginfo/debugsource packages
 %global debug_package %{nil}
 
 Name:     teamsbc-uboot
-Version:  2026.10
-Release:  9%{?candidate:.%{candidate}}%{?dist}
+Version:  2027.01
+Release:  0.1%{?candidate:.%{candidate}}%{?dist}
 Summary:  U-Boot firmware images for TeamSBC
 License:  GPL-2.0-or-later AND LicenseRef-Callaway-BSD AND LGPL-2.1-or-later AND LGPL-2.0-or-later
 URL:      https://u-boot-project.org/
@@ -21,13 +21,12 @@ Source3:  rk3566_ddr_1056MHz_v1.25.bin
 
 # Shared Fedora patches (0-99), applied to every board.
 Patch0:   enable-bootmenu-by-default.patch
-Patch1:   disable-vbe-by-default.patch
 Patch2:   efi-enable-set-variable-rt-with-volatile-storage.patch
+# Build with OpenSSL configurations that do not provide engines (including 4.x).
+Patch3:   fix-build-on-engine-less-OpenSSL-versions-configurations.patch
 
 # Raspberry Pi 5 patches (100-199), applied only to its source tree.
-Patch100: fix-nvme-on-raspberry-pi-5.patch
 Patch101: rpi5-2gb-rev-1.0-quirk.patch
-Patch102: rpi-copy-bootloader-partition.patch
 
 BuildRequires: arm-trusted-firmware-armv8
 BuildRequires: bc
@@ -39,13 +38,7 @@ BuildRequires: gnutls-devel
 BuildRequires: libuuid-devel
 BuildRequires: make
 BuildRequires: ncurses-devel
-%if 0%{?fedora} > 44
-BuildRequires: openssl3-devel
-BuildRequires: openssl3-devel-engine
-%else
 BuildRequires: openssl-devel
-BuildRequires: openssl-devel-engine
-%endif
 BuildRequires: perl-interpreter
 BuildRequires: python3-devel
 BuildRequires: python3-libfdt
@@ -165,6 +158,11 @@ install -pDm 0644 builds/radxa-zero-3/u-boot-rockchip.bin \
 %{_datadir}/%{name}/radxa-zero-3/u-boot-rockchip.bin
 
 %changelog
+* Wed Dec 09 2026 Simon de Vlieger <cmdr@supakeen.com> - 2027.01-0.1.rc4
+- Update to U-Boot 2027.01 RC4.
+- Drop obsolete VBE, RPi NVMe, and boot partition patches now covered upstream.
+- Import Fedora's engine-less OpenSSL fixes and build with openssl-devel.
+
 * Tue Oct 20 2026 Simon de Vlieger <cmdr@supakeen.com> - 2026.10-9
 - Organize local sources and separate shared and RPi 5 patch ranges.
 - Use consistent per-board build directories and document the package layout.
