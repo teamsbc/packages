@@ -5,7 +5,7 @@
 
 Name:           teamsbc-selinux
 Version:        %{dist_version}
-Release:        12
+Release:        13
 Summary:        TeamSBC SELinux policies 
 
 License:        MIT
@@ -60,6 +60,9 @@ if [ $1 -eq 0 ]; then
 fi
 
 %changelog
+* Fri Dec 18 2026 Simon de Vlieger <cmdr@supakeen.com> - %{fedora}-13
+- Allow networkctl to traverse /var/lib/systemd for persistent storage.
+
 * Fri Dec 18 2026 Simon de Vlieger <cmdr@supakeen.com> - %{fedora}-12
 - Allow networkctl to connect to systemd-networkd for persistent storage.
 

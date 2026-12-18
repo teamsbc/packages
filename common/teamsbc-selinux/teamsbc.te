@@ -110,3 +110,6 @@ require {
 }
 
 allow systemd_networkd_t self:unix_stream_socket connectto;
+
+# networkctl traverses /var/lib/systemd to open /var/lib/systemd/network.
+allow systemd_networkd_t init_var_lib_t:dir search;
