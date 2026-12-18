@@ -96,3 +96,17 @@ require {
 
 allow systemd_importd_t init_var_lib_t:dir { getattr open read search write add_name remove_name };
 allow systemd_importd_t init_var_lib_t:file { create getattr setattr open read write rename unlink lock };
+
+# systemd-networkd-persistent-storage.service runs "networkctl persistent-storage
+# yes" to pass the storage directory to networkd. SELinux denies connectto on
+# /run/systemd/netif/io.systemd.Network before networkctl can pass the directory
+# descriptor, so the service fails. Since systemd 263, networkctl and networkd
+# share an executable and both run as systemd_networkd_t when started by PID 1.
+# The Varlink connection therefore needs connectto within the same domain.
+# see: https://bugzilla.redhat.com/show_bug.cgi?id=2602601
+require {
+	type systemd_networkd_t;
+	class unix_stream_socket connectto;
+}
+
+allow systemd_networkd_t self:unix_stream_socket connectto;

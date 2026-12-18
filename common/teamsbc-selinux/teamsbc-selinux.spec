@@ -5,7 +5,7 @@
 
 Name:           teamsbc-selinux
 Version:        %{dist_version}
-Release:        11
+Release:        12
 Summary:        TeamSBC SELinux policies 
 
 License:        MIT
@@ -60,6 +60,9 @@ if [ $1 -eq 0 ]; then
 fi
 
 %changelog
+* Fri Dec 18 2026 Simon de Vlieger <cmdr@supakeen.com> - %{fedora}-12
+- Allow networkctl to connect to systemd-networkd for persistent storage.
+
 * Sun Dec 6 2026 Simon de Vlieger <cmdr@supakeen.com> - %{fedora}-11
 - Label the shared networkctl binary for the systemd-networkd domain transition.
 
