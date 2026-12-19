@@ -16,6 +16,12 @@ CI publishes `common`, `firmware` and `rebuild`. The `_tools` directory holds sh
 Each repository has a single URL per branch, Fedora version and architecture,
 for example `https://packages.teamsbc.net/main/46/aarch64/common/`.
 
+These repositories are used only during builds. CI uploads source and binary
+RPMs directly into each repository root before updating `repomd.xml`. Replacing
+an RPM under the same filename can cause a checksum mismatch for builds using
+the previous metadata. If publication fails during that window, rerun it to
+restore consistency. Refresh repository metadata before retrying affected builds.
+
 ### Common
 
 The `common` repository contains packages that are used by all TeamSBC variants.

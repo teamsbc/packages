@@ -16,10 +16,9 @@ _tools/rebuild-build rebuild/selinux-policy/package.yaml /tmp/rebuild-rpms
 
 The build runs `_tools/rebuild-prepare`, installs build dependencies from the
 resulting SRPM and runs `rpmbuild -ra`. Only newly built source and binary RPMs
-enter signing.
-Each publication uses a separate build directory so a rebuild of the same
-Fedora version leaves files referenced by live metadata intact until cleanup.
-The repository is for image construction only.
+enter signing. CI publishes both directly in the repository root. See the
+[publication notes](../README.md#repositories) for how same-filename rebuilds
+can temporarily affect checksum verification.
 
 ## Prepare a standalone SRPM
 

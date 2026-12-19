@@ -179,16 +179,8 @@ jobs:
           find "$RPM_OUTPUT" -name '*.rpm' -exec rpmsign --addsign {} +
       - name: "Copy"
         if: steps.select.outputs.build == 'true'
-        env:
-          FROM_SCRATCH: ${{ inputs.from_scratch == true }}
         run: |
-          DESTINATION="$NEW"
-          if [ "$FROM_SCRATCH" = true ] || [ "$REPOSITORY" = rebuild ]; then
-            # Avoid overwriting RPMs still referenced by the live metadata.
-            DESTINATION="$NEW/build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-            mkdir -p "$DESTINATION"
-          fi
-          find "$RPM_OUTPUT" -name '*.rpm' -exec mv -t "$DESTINATION" {} +
+          find "$RPM_OUTPUT" -name '*.rpm' -exec mv -t "$NEW" {} +
       - name: "Merge repository metadata"
         if: steps.select.outputs.build == 'true'
         env:

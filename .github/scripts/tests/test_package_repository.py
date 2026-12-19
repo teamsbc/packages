@@ -244,6 +244,29 @@ class CleanupTests(unittest.TestCase):
 
     @patch.object(repository, "fetch_metadata")
     @patch.object(repository.subprocess, "check_output")
+    def test_flat_publication_replaces_only_unreferenced_build_paths(self, check_output, fetch):
+        primary = self.directory / "repodata/primary.xml"
+        primary.write_text(
+            f'<metadata xmlns="{repository.PRIMARY_NS}" packages="2">'
+            '<package><location href="current.rpm"/></package>'
+            '<package><location href="build-123-1/unchanged.rpm"/></package></metadata>'
+        )
+        keys = [key for key in self.objects if "/repodata/" in key and not key.endswith(".gz")]
+        keys.extend(self.prefix + name for name in (
+            "current.rpm", "build-123-1/current.rpm", "build-123-1/unchanged.rpm",
+        ))
+        check_output.side_effect = [
+            json.dumps({"Contents": [{"Key": key} for key in keys]}).encode(),
+            b"{}",
+        ]
+        repository.cleanup_repository("s3://bucket/" + self.prefix, self.directory)
+        args = check_output.call_args_list[1].args[0]
+        self.assertEqual(json.loads(args[args.index("--delete") + 1])["Objects"], [
+            {"Key": self.prefix + "build-123-1/current.rpm"},
+        ])
+
+    @patch.object(repository, "fetch_metadata")
+    @patch.object(repository.subprocess, "check_output")
     def test_removes_only_unreferenced_rpms_and_metadata(self, check_output, fetch):
         check_output.side_effect = [
             json.dumps({"Contents": [{"Key": key} for key in self.objects]}).encode(),
