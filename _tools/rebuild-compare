@@ -4,6 +4,11 @@ set -euo pipefail
 export LC_ALL=C
 reference=${1:?expected reference directory}
 result=${2:?expected Mock result directory}
+revision=${3:-}
+if [[ -n "$revision" && ! "$revision" =~ ^[1-9][0-9]*$ ]]; then
+    echo "Expected a positive TeamSBC revision" >&2
+    exit 1
+fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -23,10 +28,26 @@ metadata() {
 inventory "$reference" > "$work/reference"
 inventory "$result" > "$work/result"
 test -s "$work/reference" || { echo "No reference RPMs" >&2; exit 1; }
-diff -u "$work/reference" "$work/result"
+if [[ -n "$revision" ]]; then
+    # Require the suffix on every rebuilt RPM, including subpackages.
+    sed -E "s/([.][^.]+[.]rpm)$/.teamsbc.$revision\\1/" "$work/reference" | sort > "$work/expected"
+    diff -u "$work/expected" "$work/result"
+else
+    diff -u "$work/reference" "$work/result"
+fi
 while read -r name; do
     echo "$name"
     metadata "$reference/$name" > "$work/before"
-    metadata "$result/$name" > "$work/after"
+    if [[ -n "$revision" ]]; then
+        arch=${name%.rpm}
+        suffix=.${arch##*.}.rpm
+        rebuilt=${name%"$suffix"}.teamsbc.$revision$suffix
+        # Normalize the expected release change in NEVRA and dependencies.
+        metadata "$result/$rebuilt" | sed -E \
+            -e "1s/[.]teamsbc[.]${revision}[.]/./" \
+            -e "/^[A-Z]+ /s/[.]teamsbc[.]$revision$//" > "$work/after"
+    else
+        metadata "$result/$name" > "$work/after"
+    fi
     diff -u "$work/before" "$work/after"
 done < "$work/reference"

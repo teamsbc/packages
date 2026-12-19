@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Create a standalone TeamSBC SRPM from a verified Fedora source pin."""
+
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+
+
+def run(*args, **kwargs):
+    subprocess.run(args, check=True, stdout=sys.stderr, **kwargs)
+
+
+def inputs(manifest, pin):
+    seen = set()
+    for group in ("spec_patches", "patches", "sources"):
+        for number, item in enumerate(pin.get(group, []), start=9000):
+            if item.get("status") not in ("temporary", "permanent") or not all(
+                item.get(key) for key in ("reason", "upstream", "remove_when")
+            ):
+                raise ValueError(f"Missing change metadata in {group}: {item}")
+            path = (manifest.parent / item["file"]).resolve(strict=True)
+            if not path.is_relative_to(manifest.parent) or not re.fullmatch(
+                r"[a-zA-Z0-9_][a-zA-Z0-9_.+-]*", path.name
+            ):
+                raise ValueError(f"Invalid input path: {path}")
+            if path.name in seen:
+                raise ValueError(f"Duplicate input: {path.name}")
+            seen.add(path.name)
+            yield group, number, path
+
+
+def modify_spec(manifest, pin, spec, top, release):
+    tags = []
+    patches = []
+    sources = []
+    for group, number, path in inputs(manifest, pin):
+        if group == "spec_patches":
+            log = subprocess.run(
+                ["patch", "--batch", "--forward", "--fuzz=0", spec, "-i", path],
+                cwd=top,
+                check=False,
+                env={**os.environ, "LC_ALL": "C"},
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            )
+            if log.returncode:
+                raise ValueError(f"Failed to apply {path.name}: {log.stdout}")
+            if "offset " in log.stdout:
+                raise ValueError(f"Spec patch applied with an offset: {path.name}")
+            continue
+        dest = top / "SOURCES" / path.name
+        if dest.exists():
+            raise ValueError(f"Fedora input already exists: {path.name}")
+        shutil.copyfile(path, dest)
+        if group == "patches":
+            tags.append(f"Patch{number}: {path.name}")
+            patches.append(dest)
+        else:
+            tags.append(f"Source{number}: {path.name}")
+            sources.append(dest)
+
+    text = spec.read_text()
+    text, count = re.subn(r"(?im)^Release:[^\n]*", f"Release: {release}", text)
+    if count != 1:
+        raise ValueError("Expected exactly one Release tag")
+    if tags:
+        text, count = re.subn(
+            r"(?m)^%description\b", "\n".join(tags) + "\n\n%description", text, count=1
+        )
+        if not count:
+            raise ValueError("Missing %description")
+    spec.write_text(text)
+    return patches, sources
+
+
+def check_inputs(spec, macros, patches, sources):
+    # Only accept RPM's standard patch backend. A Patch tag on its own
+    # does not mean %prep will actually apply it.
+    expanded = subprocess.check_output(["rpmspec", *macros, "-P", spec], text=True)
+    prep = re.split(
+        r"(?m)^%(?:build|install|check|files|changelog|generate_buildrequires)\b",
+        expanded.partition("\n%prep")[2],
+        maxsplit=1,
+    )[0]
+    for patch in patches:
+        command = rf"""(?m)^\S*/rpmuncompress ['"]?{re.escape(str(patch))}['"]?\s*\|\s*\S*/patch\s"""
+        if prep.count(str(patch)) != 1 or not re.search(command, prep):
+            raise ValueError(f"Expected one application of {patch.name} in %prep")
+    for source in sources:
+        if str(source) not in expanded:
+            raise ValueError(f"Unused extra source: {source.name}")
+    if patches:
+        run("rpmbuild", *macros, "-bp", "--nodeps", spec)
+
+
+def prepare(manifest, pin, src, top):
+    fields = {
+        "name",
+        "epoch",
+        "version",
+        "release",
+        "url",
+        "sha256",
+        "key",
+        "fingerprint",
+        "revision",
+        "spec_patches",
+        "patches",
+        "sources",
+    }
+    unknown = pin.keys() - fields
+    if unknown:
+        raise ValueError(f"Unknown manifest keys: {sorted(unknown)}")
+    revision = pin["revision"]
+    if type(revision) is not int or revision < 1:
+        raise ValueError("revision must be a positive integer")
+    macros = ["--define", f"_topdir {top}", "--define", f"_tmppath {top}"]
+    run("rpm", "--dbpath", top / "rpmdb", "--import", pin["key"])
+    run("rpm", "--dbpath", top / "rpmdb", *macros, "-i", src)
+    (spec,) = (top / "SPECS").glob("*.spec")
+    release = f"{pin['release']}.teamsbc.{revision}"
+    patches, sources = modify_spec(manifest, pin, spec, top, release)
+    if patches or sources:
+        check_inputs(spec, macros, patches, sources)
+
+    run("rpmbuild", *macros, "-bs", spec)
+    (result,) = (top / "SRPMS").glob("*.src.rpm")
+    actual = subprocess.check_output(
+        ["rpm", "-qp", "--qf", "%{NAME} %{EPOCHNUM} %{VERSION} %{RELEASE}", result],
+        text=True,
+    )
+    if actual != "{name} {epoch} {version} ".format(**pin) + release:
+        raise ValueError(f"Unexpected prepared package: {actual}")
+    files = subprocess.check_output(
+        ["rpm", "-qp", "--qf", "[%{FILENAMES}\n]", result], text=True
+    ).splitlines()
+    for path in patches + sources:
+        if path.name not in files:
+            raise ValueError(f"Missing from prepared SRPM: {path.name}")
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--cache", type=Path)
+    args = parser.parse_args()
+    manifest = args.manifest.resolve()
+    pin = yaml.safe_load(manifest.read_text())
+    fetch = [Path(__file__).with_name("rebuild-fetch"), manifest]
+    if args.offline:
+        fetch.append("--offline")
+    if args.cache:
+        fetch.extend(["--cache", args.cache])
+    src = Path(subprocess.check_output(fetch, text=True).strip())
+    args.output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as work:
+        result = prepare(manifest, pin, src, Path(work))
+        target = args.output.resolve() / result.name
+        shutil.copyfile(result, target)
+        print(target)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        raise SystemExit(str(error))

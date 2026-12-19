@@ -3,10 +3,10 @@
 set -euo pipefail
 manifest=${1:?expected package.yaml}
 output=${2:?expected output directory}
-src=$("$(dirname "$0")/rebuild-fetch" "$manifest")
 top=$(mktemp -d)
 trap 'rm -rf "$top"' EXIT
 
+src=$("$(dirname "$0")/rebuild-prepare" "$manifest" "$top/prepared")
 dnf -y builddep "$src"
 rpmbuild --define "_topdir $top" -ra "$src"
 

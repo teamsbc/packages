@@ -128,7 +128,7 @@ jobs:
       - name: "Rebuild Fedora packages"
         if: steps.select.outputs.build == 'true' && matrix.repository == 'rebuild'
         run: |
-          dnf install -y python3-pyyaml fedora-gpg-keys dnf5-plugins
+          dnf install -y python3-pyyaml fedora-gpg-keys dnf5-plugins patch
           while IFS= read -r DIR; do
             _tools/rebuild-build "$DIR/package.yaml" "$RPM_OUTPUT"
           done < "$PACKAGES"
