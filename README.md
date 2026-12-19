@@ -5,18 +5,16 @@
 
 This repository contains the RPM packages for the [TeamSBC Remix](https://teamsbc.org/). The packages are built in GitHub Actions and uploaded to the repositories on merge to `main`.
 
-Manual runs rebuild all eligible packages. To remove packages no longer built
-from the latest repositories, select **Rebuild repositories without retaining
-old packages** when starting a manual run. This creates metadata from the new
-builds only; cleanup removes RPMs no longer referenced by that metadata. Earlier
-dated snapshots retain their existing contents until normal snapshot retention
-removes them; a snapshot for the current day may be refreshed. An existing
-repository with no eligible packages is not emptied by this option: the run
-fails instead.
+Manual runs rebuild all eligible packages. Select **Rebuild repositories without
+retaining old packages** to replace repository metadata with the new builds only.
+Cleanup removes unreferenced RPMs and metadata. The workflow refuses to replace
+an existing repository with an empty one.
 
 ## Repositories
 
 CI publishes `common`, `firmware` and `rebuild`. The `_tools` directory holds shared build scripts.
+Each repository has a single URL per branch, Fedora version and architecture,
+for example `https://packages.teamsbc.net/main/46/aarch64/common/`.
 
 ### Common
 
