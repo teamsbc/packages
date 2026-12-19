@@ -5,6 +5,8 @@ on:
     paths:
       - common/**
       - firmware/**
+      - rebuild/**
+      - _tools/rebuild-*
       - .github/workflows/build.yml
       - .github/scripts/**
     branches:
@@ -38,6 +40,7 @@ jobs:
         repository:
           - common
           - firmware
+          - rebuild
         build:
           - distro: fedora
             version: 46
@@ -63,6 +66,11 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           echo "%_topdir %(pwd)" >> ~/.rpmmacros
           {
+            if [ "$REPOSITORY" = rebuild ]; then
+              echo "RPM_OUTPUT=$RUNNER_TEMP/rebuild-rpms"
+            else
+              echo "RPM_OUTPUT=./$REPOSITORY"
+            fi
             echo "OLD=$RUNNER_TEMP/old-repository"
             echo "NEW=$RUNNER_TEMP/new-rpms"
             echo "MERGED=$RUNNER_TEMP/merged-repository"
@@ -91,6 +99,10 @@ jobs:
             > "$RUNNER_TEMP/candidates.txt"
           : > "$PACKAGES"
           while IFS= read -r DIR; do
+            if [ "$REPOSITORY" = rebuild ]; then
+              echo "$DIR" >> "$PACKAGES"
+              continue
+            fi
             pushd "$DIR"
             EXCL_ARCH=$(rpmspec -q --srpm --qf '%{exclusivearch}' ./*.spec)
             popd
@@ -113,8 +125,15 @@ jobs:
             echo "build=false" >> "$GITHUB_OUTPUT"
             echo "No packages to rebuild."
           fi
+      - name: "Rebuild Fedora packages"
+        if: steps.select.outputs.build == 'true' && matrix.repository == 'rebuild'
+        run: |
+          dnf install -y python3-pyyaml fedora-gpg-keys dnf5-plugins
+          while IFS= read -r DIR; do
+            _tools/rebuild-build "$DIR/package.yaml" "$RPM_OUTPUT"
+          done < "$PACKAGES"
       - name: "Build Requirements"
-        if: steps.select.outputs.build == 'true'
+        if: steps.select.outputs.build == 'true' && matrix.repository != 'rebuild'
         run: |
           BUILDREQS=""
           while IFS= read -r DIR; do
@@ -129,7 +148,7 @@ jobs:
             dnf install -y $BUILDREQS
           fi
       - name: "Build"
-        if: steps.select.outputs.build == 'true'
+        if: steps.select.outputs.build == 'true' && matrix.repository != 'rebuild'
         run: |
           while IFS= read -r DIR; do
             pushd "$DIR"
@@ -157,19 +176,19 @@ jobs:
       - name: "Sign"
         if: steps.select.outputs.build == 'true'
         run: |
-          find "./$REPOSITORY" -name '*.rpm' -exec rpmsign --addsign {} +
+          find "$RPM_OUTPUT" -name '*.rpm' -exec rpmsign --addsign {} +
       - name: "Copy"
         if: steps.select.outputs.build == 'true'
         env:
           FROM_SCRATCH: ${{ inputs.from_scratch == true }}
         run: |
           DESTINATION="$NEW"
-          if [ "$FROM_SCRATCH" = true ]; then
+          if [ "$FROM_SCRATCH" = true ] || [ "$REPOSITORY" = rebuild ]; then
             # Avoid overwriting RPMs still referenced by the live metadata.
             DESTINATION="$NEW/build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
             mkdir -p "$DESTINATION"
           fi
-          find "./$REPOSITORY" -name '*.rpm' -exec mv -t "$DESTINATION" {} +
+          find "$RPM_OUTPUT" -name '*.rpm' -exec mv -t "$DESTINATION" {} +
       - name: "Merge repository metadata"
         if: steps.select.outputs.build == 'true'
         env:

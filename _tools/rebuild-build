@@ -1,0 +1,15 @@
+#!/bin/bash
+# Run in a disposable Fedora build container with builddep installed.
+set -euo pipefail
+manifest=${1:?expected package.yaml}
+output=${2:?expected output directory}
+src=$("$(dirname "$0")/rebuild-fetch" "$manifest")
+top=$(mktemp -d)
+trap 'rm -rf "$top"' EXIT
+
+dnf -y builddep "$src"
+rpmbuild --define "_topdir $top" -ra "$src"
+
+# Require both output types. Never pass the cached Fedora input to signing.
+mkdir -p "$output"
+mv "$top"/RPMS/*/*.rpm "$top"/SRPMS/*.src.rpm "$output/"

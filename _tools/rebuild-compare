@@ -1,0 +1,32 @@
+#!/bin/bash
+# Compare binary RPM interfaces, ignoring signatures and build timestamps.
+set -euo pipefail
+export LC_ALL=C
+reference=${1:?expected reference directory}
+result=${2:?expected Mock result directory}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+inventory() {
+    find "$1" -maxdepth 1 -name '*.rpm' ! -name '*.src.rpm' -printf '%f\n' | sort
+}
+
+metadata() {
+    local field query='%{NEVRA}\n[%{FILENAMES} %{FILEUSERNAME} %{FILEGROUPNAME} %{FILEMODES:perms} %{FILEDIGESTS}\n]'
+    for field in REQUIRE PROVIDE CONFLICT OBSOLETE RECOMMEND SUGGEST SUPPLEMENT ENHANCE; do
+        query+="[$field %{${field}NEVRS}\\n]"
+    done
+    rpm -qp --qf "$query" "$1"
+    rpm -qp --scripts --triggers --filetriggers "$1"
+}
+
+inventory "$reference" > "$work/reference"
+inventory "$result" > "$work/result"
+test -s "$work/reference" || { echo "No reference RPMs" >&2; exit 1; }
+diff -u "$work/reference" "$work/result"
+while read -r name; do
+    echo "$name"
+    metadata "$reference/$name" > "$work/before"
+    metadata "$result/$name" > "$work/after"
+    diff -u "$work/before" "$work/after"
+done < "$work/reference"

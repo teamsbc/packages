@@ -16,7 +16,7 @@ fails instead.
 
 ## Repositories
 
-Packages end up in a few different repositories.
+CI publishes `common`, `firmware` and `rebuild`. The `_tools` directory holds shared build scripts.
 
 ### Common
 
@@ -26,11 +26,17 @@ The `common` repository contains packages that are used by all TeamSBC variants.
 - `teamsbc-config`
 - `teamsbc-selinux`
 
-## Firmware
+### Firmware
 
 The `firmware` repository contains firmware for various boards currently it contains the TeamSBC builds of u-boot which has subpackages per supported board.
 
 - `teamsbc-uboot`.
+
+### Rebuild
+
+The `rebuild` repository holds Fedora rebuilds for TeamSBC changes.
+
+- `selinux-policy`
 
 ## Package Signing
 

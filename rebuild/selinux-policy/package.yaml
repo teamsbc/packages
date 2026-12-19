@@ -1,0 +1,8 @@
+name: selinux-policy
+epoch: 0
+version: "45.34"
+release: 1.fc46
+url: https://kojipkgs.fedoraproject.org/packages/selinux-policy/45.34/1.fc46/data/signed/91211fce/src/selinux-policy-45.34-1.fc46.src.rpm
+sha256: 022371a9b914992d433133f9a7d40036fe10c6b20adffd8935479412c755b9f2
+key: /usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-46-primary
+fingerprint: d924b10d3e810dabdd8b56b596e7e91491211fce

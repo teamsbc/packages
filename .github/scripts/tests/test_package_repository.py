@@ -59,6 +59,24 @@ class SelectionTests(unittest.TestCase):
     def select(self, name="common", force=False):
         return repository.select_packages(self.root, name, self.metadata, force)
 
+    def test_rebuild_selection(self):
+        for name in ("alpha", "beta"):
+            self.write(f"rebuild/{name}/package.yaml")
+        self.write("rebuild/ignored/package.spec")
+        self.record(self.commit())
+        packages = ["rebuild/alpha", "rebuild/beta"]
+        self.assertEqual(self.select("rebuild"), [])
+        self.assertEqual(self.select("rebuild", force=True), packages)
+        self.write("rebuild/alpha/patches/fix.patch")
+        self.commit()
+        self.assertEqual(self.select("rebuild"), packages[:1])
+        self.write("_tools/rebuild-build")
+        self.commit()
+        self.assertEqual(self.select("rebuild"), packages)
+        self.assertEqual(self.select(), [])
+        self.metadata.unlink()
+        self.assertEqual(self.select("rebuild"), packages)
+
     def test_sources_and_multiple_unpublished_commits(self):
         self.write("common/alpha/policy.te")
         self.commit()
