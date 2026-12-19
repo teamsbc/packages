@@ -12,6 +12,11 @@ This repository contains the RPM packages used to build artifacts for [TeamSBC L
 
 Our CI publishes `common`, `firmware` and `rebuild` repositories on [packages.teamsbc.net](https://packages.teamsbc.net/index.html), each repository contains the packages in the related directory at the root of the repository. The `_tools` directory contains build scripts that are used (mostly) for the `rebuild` repository.
 
+Repository URLs follow `https://packages.teamsbc.net/<branch>/<architecture>/<repository>/`,
+for example `https://packages.teamsbc.net/main/aarch64/common/`. Each branch
+tracks one Fedora major. When changing majors, rebuild without retaining old
+packages before switching image builds to the new Fedora release.
+
 ### Common
 
 The `common` repository contains packages that are used by all TeamSBC variants.

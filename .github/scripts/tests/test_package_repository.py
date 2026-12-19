@@ -163,7 +163,7 @@ class FetchTests(unittest.TestCase):
     @patch.object(repository.subprocess, "run")
     @patch.object(repository.subprocess, "check_output")
     def test_fetches_only_referenced_metadata(self, check_output, run):
-        check_output.return_value = json.dumps(["main/46/x86_64/common/repodata/repomd.xml"]).encode()
+        check_output.return_value = json.dumps(["main/x86_64/common/repodata/repomd.xml"]).encode()
         manifest = (
             f'<repomd xmlns="{repository.REPOMD_NS}">'
             '<data type="primary"><location href="repodata/primary.xml.gz"/></data>'
@@ -176,26 +176,26 @@ class FetchTests(unittest.TestCase):
 
         run.side_effect = download
         with tempfile.TemporaryDirectory() as temp:
-            repository.fetch_metadata("s3://bucket/main/46/x86_64/common", Path(temp))
+            repository.fetch_metadata("s3://bucket/main/x86_64/common", Path(temp))
         self.assertEqual([call.args[0][3] for call in run.call_args_list], [
-            "s3://bucket/main/46/x86_64/common/repodata/repomd.xml",
-            "s3://bucket/main/46/x86_64/common/repodata/primary.xml.gz",
-            "s3://bucket/main/46/x86_64/common/repodata/filelists.xml.gz",
+            "s3://bucket/main/x86_64/common/repodata/repomd.xml",
+            "s3://bucket/main/x86_64/common/repodata/primary.xml.gz",
+            "s3://bucket/main/x86_64/common/repodata/filelists.xml.gz",
         ])
 
         run.reset_mock()
         with tempfile.TemporaryDirectory() as temp:
-            repository.fetch_metadata("s3://bucket/main/46/x86_64/common", Path(temp), primary_only=True)
+            repository.fetch_metadata("s3://bucket/main/x86_64/common", Path(temp), primary_only=True)
         self.assertEqual([call.args[0][3] for call in run.call_args_list], [
-            "s3://bucket/main/46/x86_64/common/repodata/repomd.xml",
-            "s3://bucket/main/46/x86_64/common/repodata/primary.xml.gz",
+            "s3://bucket/main/x86_64/common/repodata/repomd.xml",
+            "s3://bucket/main/x86_64/common/repodata/primary.xml.gz",
         ])
 
     @patch.object(repository.subprocess, "run")
     @patch.object(repository.subprocess, "check_output", return_value=b"null")
     def test_missing_repository_needs_no_download(self, check_output, run):
         with tempfile.TemporaryDirectory() as temp:
-            repository.fetch_metadata("s3://bucket/main/46/x86_64/common", Path(temp))
+            repository.fetch_metadata("s3://bucket/main/x86_64/common", Path(temp))
         run.assert_not_called()
 
     @patch.object(repository.subprocess, "check_output",
@@ -203,7 +203,7 @@ class FetchTests(unittest.TestCase):
     def test_storage_errors_fail_instead_of_using_an_empty_repository(self, check_output):
         with tempfile.TemporaryDirectory() as temp:
             with self.assertRaises(subprocess.CalledProcessError):
-                repository.fetch_metadata("s3://bucket/main/46/x86_64/common", Path(temp))
+                repository.fetch_metadata("s3://bucket/main/x86_64/common", Path(temp))
 
 
 class CleanupTests(unittest.TestCase):
@@ -222,7 +222,7 @@ class CleanupTests(unittest.TestCase):
             f'<metadata xmlns="{repository.PRIMARY_NS}" packages="1">'
             '<package><location href="packages/current.rpm"/></package></metadata>'
         )
-        self.prefix = "main/46/x86_64/common/"
+        self.prefix = "main/x86_64/common/"
         self.objects = [self.prefix + name for name in (
             "repodata/repomd.xml", "repodata/primary.xml", "repodata/filelists.xml",
             "packages/current.rpm", "old.rpm", "repodata/old.xml.gz", "index.html",
@@ -232,6 +232,7 @@ class CleanupTests(unittest.TestCase):
     @patch.object(repository.subprocess, "check_output")
     def test_cleanup_tree_only_visits_current_repositories(self, check_output, cleanup):
         paths = [
+            "x86_64/common", "aarch64/firmware", "aarch64/rebuild",
             "46/x86_64/common", "46/aarch64/firmware", "46/aarch64/rebuild",
             "latest/46/x86_64/common", "2026.12.19/46/aarch64/rebuild",
         ]

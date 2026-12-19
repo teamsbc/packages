@@ -193,7 +193,7 @@ def cleanup_repository(uri, directory):
 
 
 def cleanup_tree(uri):
-    """Clean every version/architecture/repository under a published tree."""
+    """Clean only <architecture>/<repository> directly under the branch."""
     location = urlsplit(uri)
     if location.scheme != "s3" or not location.netloc:
         raise ValueError("Expected an s3:// repository URL")
@@ -205,7 +205,7 @@ def cleanup_tree(uri):
     suffix = "/repodata/repomd.xml"
     for obj in objects:
         relative = obj["Key"][len(prefix):]
-        if relative.endswith(suffix) and len(relative[:-len(suffix)].split("/")) == 3:
+        if relative.endswith(suffix) and len(relative[:-len(suffix)].split("/")) == 2:
             repo_uri = f"{uri.rstrip('/')}/{relative[:-len(suffix)]}"
             with tempfile.TemporaryDirectory() as temp:
                 cleanup_repository(repo_uri, Path(temp))
