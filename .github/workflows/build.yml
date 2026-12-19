@@ -238,6 +238,8 @@ jobs:
   snapshot:
     name: Create Snapshot
     needs: cleanup-repositories
+    outputs:
+      refreshed: ${{ steps.copy.outputs.refreshed }}
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/teamsbc/ci-packages:fedora-46
@@ -245,6 +247,7 @@ jobs:
       - name: "Checkout Code"
         uses: actions/checkout@v6
       - name: "Copy complete repository snapshot within R2"
+        id: copy
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -252,7 +255,18 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           LATEST="s3://teamsbc-packages/$BRANCH/latest/"
-          DATED="s3://teamsbc-packages/$BRANCH/$(date -u +%Y.%m.%d)/"
+          DATE=$(date -u +%Y.%m.%d)
+          DATED="s3://teamsbc-packages/$BRANCH/$DATE/"
+          # A fresh copy of the cleaned latest tree has no stale objects.
+          # Include partial snapshots from earlier failed runs as refreshes.
+          COUNT=$(aws s3api list-objects-v2 --bucket teamsbc-packages \
+            --prefix "$BRANCH/$DATE/" --max-keys 1 --no-paginate \
+            --query KeyCount --output text)
+          case "$COUNT" in
+            0) ;;
+            1) echo "refreshed=$DATE" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unexpected snapshot object count: $COUNT" >&2; exit 1 ;;
+          esac
           # Explicit COPY bypasses copy-props, which injects a tagging directive
           # even when tags are excluded. R2 does not support that header.
           aws s3 cp --recursive "$LATEST" "$DATED" \
@@ -288,14 +302,13 @@ jobs:
                 echo "Removing $BRANCH/$DATE/"
                 aws s3 rm --recursive "s3://teamsbc-packages/$BRANCH/$DATE/"
               done
-      - name: "Remove unreferenced objects from retained snapshots"
+      - name: "Remove unreferenced objects from the refreshed snapshot"
+        if: needs.snapshot.outputs.refreshed != ''
+        env:
+          DATE: ${{ needs.snapshot.outputs.refreshed }}
         run: |
-          aws s3 ls "s3://teamsbc-packages/$BRANCH/" \
-            | awk '$1 == "PRE" && $2 ~ /^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\/$/ { sub(/\/$/, "", $2); print $2 }' \
-            | while IFS= read -r DATE; do
-                python3 .github/scripts/package_repository.py cleanup-tree \
-                  "s3://teamsbc-packages/$BRANCH/$DATE"
-              done
+          python3 .github/scripts/package_repository.py cleanup-tree \
+            "s3://teamsbc-packages/$BRANCH/$DATE"
 
   generate-index:
     name: Generate Indexes

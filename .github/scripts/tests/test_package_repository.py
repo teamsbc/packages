@@ -183,6 +183,14 @@ class FetchTests(unittest.TestCase):
             "s3://bucket/main/latest/repodata/filelists.xml.gz",
         ])
 
+        run.reset_mock()
+        with tempfile.TemporaryDirectory() as temp:
+            repository.fetch_metadata("s3://bucket/main/latest", Path(temp), primary_only=True)
+        self.assertEqual([call.args[0][3] for call in run.call_args_list], [
+            "s3://bucket/main/latest/repodata/repomd.xml",
+            "s3://bucket/main/latest/repodata/primary.xml.gz",
+        ])
+
     @patch.object(repository.subprocess, "run")
     @patch.object(repository.subprocess, "check_output", return_value=b"null")
     def test_missing_repository_needs_no_download(self, check_output, run):
@@ -228,6 +236,7 @@ class CleanupTests(unittest.TestCase):
             b'{}',
         ]
         repository.cleanup_repository("s3://bucket/" + self.prefix, self.directory)
+        fetch.assert_called_once_with("s3://bucket/" + self.prefix, self.directory, primary_only=True)
         args = check_output.call_args_list[1].args[0]
         self.assertEqual(json.loads(args[args.index("--delete") + 1])["Objects"], [
             {"Key": self.prefix + "old.rpm"},

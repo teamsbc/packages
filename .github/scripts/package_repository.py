@@ -81,8 +81,8 @@ def select_packages(root, repository, metadata, force=False):
     return selected
 
 
-def fetch_metadata(uri, directory):
-    """Fetch repomd.xml and only the metadata files it references from R2."""
+def fetch_metadata(uri, directory, *, primary_only=False):
+    """Fetch the manifest and either primary or all referenced metadata."""
     location = urlsplit(uri)
     if location.scheme != "s3" or not location.netloc:
         raise ValueError("Expected an s3:// repository URL")
@@ -102,8 +102,11 @@ def fetch_metadata(uri, directory):
                         str(target), "--no-progress"], check=True)
 
     download("repodata/repomd.xml")
+    data = f"{{{REPOMD_NS}}}data"
+    if primary_only:
+        data += "[@type='primary']"
     for item in ET.parse(directory / "repodata/repomd.xml").findall(
-        f"{{{REPOMD_NS}}}data/{{{REPOMD_NS}}}location"
+        f"{data}/{{{REPOMD_NS}}}location"
     ):
         download(item.attrib["href"])
 
@@ -119,7 +122,7 @@ def relative_path(href):
 
 def cleanup_repository(uri, directory):
     """Remove old, unreferenced RPMs and metadata after validating the manifest."""
-    fetch_metadata(uri, directory)
+    fetch_metadata(uri, directory, primary_only=True)
     manifest = directory / "repodata/repomd.xml"
     if not manifest.is_file():
         print(f"No published repository at {uri}; skipping cleanup.")
