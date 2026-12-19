@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Propose a signed Fedora source update for one TeamSBC package."""
+
+import argparse
+import difflib
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import rpm
+import yaml
+
+TOOLS = Path(__file__).resolve().parent
+
+
+def discover(name, fedora, cached):
+    output = subprocess.check_output(
+        [
+            "dnf",
+            f"--releasever={fedora}",
+            "--repo=fedora-source",
+            "--setopt=fedora-source.skip_if_unavailable=False",
+            "--cacheonly" if cached else "--refresh",
+            "repoquery",
+            "--arch=src",
+            "--latest-limit=1",
+            "--qf",
+            "%{name} %{epoch} %{version} %{release}\\n",
+            name,
+        ],
+        text=True,
+    )
+    rows = {line for line in output.splitlines() if line}
+    if len(rows) != 1:
+        raise ValueError(
+            f"Expected one Fedora {fedora} source build for {name}: {rows}"
+        )
+    package, epoch, version, release = rows.pop().split()
+    if package != name or not all(
+        re.fullmatch(r"[a-zA-Z0-9_+~^.-]+", field) and field not in (".", "..")
+        for field in (name, version, release)
+    ):
+        raise ValueError("Invalid source package identity")
+    return int(epoch), version, release
+
+
+def candidate(pin, evr):
+    epoch, version, release = evr
+    current = tuple(str(pin[k]) for k in ("epoch", "version", "release"))
+    order = rpm.labelCompare((str(epoch), version, release), current)
+    if order < 0:
+        raise ValueError("Fedora repository is behind the pin. Refusing to downgrade.")
+    if order == 0:
+        return None
+    name = pin["name"]
+    signer = pin["fingerprint"][-8:].lower()
+    url = (
+        f"https://kojipkgs.fedoraproject.org/packages/{name}/{version}/{release}/"
+        f"data/signed/{signer}/src/{name}-{version}-{release}.src.rpm"
+    )
+    return {
+        **pin,
+        "epoch": epoch,
+        "version": version,
+        "release": release,
+        "url": url,
+        "revision": 1,
+    }
+
+
+def render(text, pin):
+    # Replace only changed top-level scalar values, preserving comments and patches.
+    nodes = yaml.compose(text, Loader=yaml.SafeLoader)
+    old = yaml.safe_load(text)
+    for key, value in reversed(nodes.value):
+        k = key.value
+        if pin[k] == old[k]:
+            continue
+        replacement = str(pin[k])
+        if value.style or yaml.safe_load(replacement) != pin[k]:
+            replacement = json.dumps(pin[k])
+        text = (
+            text[: value.start_mark.index] + replacement + text[value.end_mark.index :]
+        )
+    if yaml.safe_load(text) != pin:
+        raise ValueError("Could not update manifest without changing unrelated fields")
+    return text
+
+
+def diff(before, after, path):
+    sys.stdout.writelines(
+        difflib.unified_diff(
+            before.splitlines(True), after.splitlines(True), f"a/{path}", f"b/{path}"
+        )
+    )
+
+
+def fetch(manifest, cache, offline):
+    cmd = [TOOLS / "rebuild-fetch", manifest, "--cache", cache]
+    if offline:
+        cmd.append("--offline")
+    return Path(subprocess.check_output(cmd, text=True).strip())
+
+
+def spec(src, top, key):
+    db = top / "rpmdb"
+    subprocess.run(["rpmkeys", "--dbpath", db, "--import", key], check=True)
+    subprocess.run(
+        ["rpm", "--dbpath", db, "--define", f"_topdir {top}", "-i", src], check=True
+    )
+    (path,) = (top / "SPECS").glob("*.spec")
+    return path.read_text()
+
+
+def validate(proposed, cache, output):
+    result = subprocess.run(
+        [TOOLS / "rebuild-prepare", "--offline", "--cache", cache, proposed, output],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+        env={**os.environ, "LC_ALL": "C"},
+    )
+    sys.stderr.write(result.stdout)
+    if result.returncode:
+        if "Reversed (or previously applied)" in result.stdout:
+            raise ValueError(
+                "Possibly obsolete patch. Check the upstream changes before removing it."
+            )
+        if (
+            re.search(r"hunks? FAILED", result.stdout)
+            or "Failed to apply" in result.stdout
+            or "Spec patch applied with an offset" in result.stdout
+        ):
+            raise ValueError(
+                "Patch conflict. Rebase the patch before updating the pin."
+            )
+        raise ValueError("SRPM preparation failed. Check the diagnostics above.")
+
+
+def propose(manifest, text, pin, updated, cache, work):
+    old = fetch(manifest, cache, False)
+    download = work / updated["url"].split("/")[-1]
+    subprocess.run(
+        ["curl", "--proto", "=https", "-fsSL", "--output", download, updated["url"]],
+        check=True,
+    )
+    with download.open("rb") as source:
+        updated["sha256"] = hashlib.file_digest(source, "sha256").hexdigest()
+    staged = work / "cache" / updated["sha256"]
+    staged.mkdir(parents=True)
+    download.rename(staged / download.name)
+
+    new_text = render(text, updated)
+    package = work / "package"
+    package.mkdir()
+    proposed = package / "package.yaml"
+    proposed.write_text(new_text)
+    new = fetch(proposed, staged.parent, True)
+    diff(text, new_text, f"rebuild/{pin['name']}/package.yaml")
+    diff(
+        spec(old, work / "old", pin["key"]),
+        spec(new, work / "new", pin["key"]),
+        f"{pin['name']}.spec",
+    )
+    sys.stdout.flush()
+
+    for group in ("spec_patches", "patches", "sources"):
+        for item in pin.get(group, []):
+            path = Path(item["file"])
+            source = (manifest.parent / path).resolve(strict=True)
+            if (
+                path.is_absolute()
+                or ".." in path.parts
+                or not source.is_relative_to(manifest.parent)
+            ):
+                raise ValueError(f"Invalid input path: {path}")
+            target = package / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target == proposed:
+                raise ValueError("Manifest cannot also be a package input")
+            shutil.copyfile(source, target)
+    validate(proposed, staged.parent, work / "prepared")
+    return new_text
+
+
+def update(manifest, fedora, cache, write=False, cached=False):
+    manifest = manifest.resolve()
+    text = manifest.read_text()
+    pin = yaml.safe_load(text)
+    if Path(pin["key"]).name != f"RPM-GPG-KEY-fedora-{fedora}-primary":
+        raise ValueError(f"Pinned signing key does not match Fedora {fedora}")
+    updated = candidate(pin, discover(pin["name"], fedora, cached))
+    if not updated:
+        print(
+            f"{pin['name']} is current ({pin['version']}-{pin['release']})",
+            file=sys.stderr,
+        )
+        return
+    with tempfile.TemporaryDirectory() as work:
+        result = propose(manifest, text, pin, updated, cache, Path(work))
+    if write:
+        with tempfile.TemporaryDirectory(dir=manifest.parent) as tmp:
+            path = Path(tmp) / manifest.name
+            path.write_text(result)
+            shutil.copymode(manifest, path)
+            if manifest.read_text() != text:
+                raise ValueError("Manifest changed during validation")
+            path.replace(manifest)
+    print(
+        "Pin updated." if write else "Dry run passed. Use --write to update the pin.",
+        file=sys.stderr,
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path)
+    parser.add_argument(
+        "--fedora",
+        type=int,
+        default=os.getenv("FEDORA_VERSION"),
+        required=not os.getenv("FEDORA_VERSION"),
+    )
+    parser.add_argument(
+        "--write", action="store_true", help="replace the pin after validation"
+    )
+    parser.add_argument("--cached", action="store_true", help="use cached DNF metadata")
+    parser.add_argument(
+        "--cache", type=Path, default=Path.home() / ".cache/teamsbc/srpms"
+    )
+    args = parser.parse_args()
+    update(args.manifest, args.fedora, args.cache, args.write, args.cached)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (
+        OSError,
+        KeyError,
+        ValueError,
+        yaml.YAMLError,
+        subprocess.CalledProcessError,
+    ) as error:
+        raise SystemExit(str(error))

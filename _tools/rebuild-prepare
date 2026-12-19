@@ -98,7 +98,17 @@ def check_inputs(spec, macros, patches, sources):
         if str(source) not in expanded:
             raise ValueError(f"Unused extra source: {source.name}")
     if patches:
-        run("rpmbuild", *macros, "-bp", "--nodeps", spec)
+        # RPM normally forces forward application (-f), hiding whether a
+        # rejected patch already applies in reverse. Never apply the reverse.
+        run(
+            "rpmbuild",
+            *macros,
+            "--define",
+            "_default_patch_flags --no-backup-if-mismatch --batch --forward",
+            "-bp",
+            "--nodeps",
+            spec,
+        )
 
 
 def prepare(manifest, pin, src, top):

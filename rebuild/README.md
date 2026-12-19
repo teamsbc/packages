@@ -20,6 +20,41 @@ enter signing. CI publishes both directly in the repository root. See the
 [publication notes](../README.md#repositories) for how same-filename rebuilds
 can temporarily affect checksum verification.
 
+## Check for a Fedora update
+
+Run from the repository root in a disposable Fedora environment with the CI
+dependencies above, DNF5, python3-rpm and the Fedora source repository configured.
+Even a dry run can execute the spec's `%prep` when testing patches.
+
+```bash
+_tools/rebuild-update --fedora 46 rebuild/selinux-policy/package.yaml
+```
+
+The updater queries only `fedora-source` for the specified release. You can
+also set `FEDORA_VERSION` instead of passing `--fedora`. This covers the current
+Rawhide channel. Revisit source repository selection when tracking stable
+Fedora updates. Use `--cached` to reuse DNF metadata. The old SRPM must be
+available in the rebuild cache or from Fedora, and the candidate is downloaded
+from Koji on every proposed update.
+
+The command compares RPM epoch, version and release, including release-only
+updates. A current pin exits successfully with empty stdout. For a newer build
+it verifies both SRPMs against the pinned signing key, prints the pin and Fedora
+spec diffs to stdout, then checks SRPM preparation with the local changes.
+Review stderr and the exit status even if a diff was printed. Inspect possibly
+obsolete patches upstream and rebase conflicts manually.
+
+To repeat discovery and write the pin after successful validation, run
+
+```bash
+_tools/rebuild-update --fedora 46 --write rebuild/selinux-policy/package.yaml
+git diff -- rebuild/selinux-policy/package.yaml
+```
+
+The new pin resets the TeamSBC revision to 1 and preserves local patch entries.
+Review the final diff because Fedora may have changed between runs. Run the
+CI build separately to test the binary RPMs. The updater publishes nothing.
+
 ## Prepare a standalone SRPM
 
 Keep the Fedora source pin in [package.yaml](selinux-policy/package.yaml).
