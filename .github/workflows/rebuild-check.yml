@@ -1,0 +1,46 @@
+name: Check Fedora rebuilds
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - rebuild/**
+      - _tools/rebuild-*
+      - .github/workflows/rebuild-check.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    name: Test rebuilds on ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    container: ghcr.io/teamsbc/ci-packages:fedora-46
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: dnf install -y python3-pyyaml fedora-gpg-keys dnf5-plugins patch
+      - name: Build changed packages in disposable storage
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse --verify "$BASE^{commit}"
+          shopt -s nullglob
+          for pin in rebuild/*/package.yaml; do
+            if git diff --quiet "$BASE" HEAD -- "$(dirname "$pin")/" '_tools/rebuild-*' .github/workflows/rebuild-check.yml; then
+              continue
+            fi
+            _tools/rebuild-build "$pin" "$(mktemp -d)"
+          done

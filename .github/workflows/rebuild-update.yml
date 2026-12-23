@@ -1,0 +1,77 @@
+name: Update Fedora rebuild pins
+
+on:
+  schedule:
+    - cron: '27 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rebuild-update-main
+  cancel-in-progress: false
+
+env:
+  FEDORA_VERSION: '46'
+
+jobs:
+  discover:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container: ghcr.io/teamsbc/ci-packages:fedora-46
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: dnf install -y python3-pyyaml python3-rpm fedora-gpg-keys dnf5-plugins patch
+      - name: Check signed Fedora sources and prepare downstream patches
+        shell: bash
+        run: |
+          failed=0
+          for pin in rebuild/*/package.yaml; do
+            name=$(basename "$(dirname "$pin")")
+            if _tools/rebuild-update --write "$pin" > "$RUNNER_TEMP/update.diff"; then
+              if [[ -s "$RUNNER_TEMP/update.diff" ]]; then
+                mkdir -p "proposals/$name"
+                cp "$pin" "proposals/$name/"
+                cp "$RUNNER_TEMP/update.diff" "proposals/$name/"
+              fi
+            else
+              echo "::error file=$pin::Failed to prepare $name. Check the diagnostics and source diff."
+              cat "$RUNNER_TEMP/update.diff"
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        id: upload
+        if: ${{ !cancelled() }}
+        with:
+          name: rebuild-proposals
+          path: proposals/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  propose:
+    needs: discover
+    if: ${{ !cancelled() && needs.discover.outputs.artifact != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: rebuild-proposals
+          path: proposals
+      - run: sudo apt-get update && sudo apt-get install -y python3-yaml python3-rpm
+      - name: Open or refresh one pull request per package
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: /usr/bin/python3 .github/rebuild-update/rebuild_pr.py

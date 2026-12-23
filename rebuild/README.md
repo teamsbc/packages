@@ -20,6 +20,35 @@ enter signing. CI publishes both directly in the repository root. See the
 [publication notes](../README.md#repositories) for how same-filename rebuilds
 can temporarily affect checksum verification.
 
+## Automatic update proposals
+
+The Update Fedora rebuild pins workflow checks Fedora 46 daily at 05:27 UTC
+and on manual dispatch from main. A read-only job runs the updater below.
+Only successful changes reach the proposal artifact. A failed package leaves
+diagnostics in the log and makes the run fail even if other proposals succeed.
+
+A separate job uses the built-in GITHUB_TOKEN to create or refresh one PR
+per package from `rebuild-update/<name>` to main. Enable **Allow GitHub Actions
+to create and approve pull requests** in the repository's Actions settings
+if permitted by organization policy. The workflow never approves or merges.
+It stops on manual branch commits. Review those changes before resuming
+automation. Closing a PR without updating the pin can result in a new PR on
+the next run. Delete merged update branches to keep subsequent proposals clean.
+
+Review the pin, Fedora spec diff and downstream patch diagnostics. Large diffs
+are truncated in the PR and available in the run artifact for seven days.
+Check the **Check Fedora rebuilds** workflow on the latest commit before
+merging. GitHub may require a maintainer to approve workflow runs for
+[PRs created with GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token).
+
+PR checks build changed packages on x86_64 and aarch64. Changes to shared
+rebuild tools run all rebuilds. The runners discard the RPMs. Only the
+existing publication workflow signs and publishes fresh builds after merge.
+
+Run the automation tests locally with
+`python3 -m unittest discover -s .github/rebuild-update`. They use mocked
+GitHub responses and disposable Git repositories.
+
 ## Check for a Fedora update
 
 Run from the repository root in a disposable Fedora environment with the CI
