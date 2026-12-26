@@ -86,7 +86,8 @@ CI build separately to test the binary RPMs. The updater publishes nothing.
 
 ## Prepare a standalone SRPM
 
-Keep the Fedora source pin in [package.yaml](selinux-policy/package.yaml).
+Keep each Fedora source pin in its own package directory. See the
+[kernel](kernel/package.yaml) and [SELinux policy](selinux-policy/package.yaml) pins.
 The `release` is Fedora's complete release including the distribution tag.
 Start `revision` at 1 for each new Fedora build and increment it for each
 local change. For example, `1.fc46` becomes `1.fc46.teamsbc.1`. The SELinux

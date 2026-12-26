@@ -1,0 +1,15 @@
+name: kernel
+epoch: 0
+version: "7.5.0"
+release: 0.rc0.261223g204d9a62039b.1.fc46
+url: https://kojipkgs.fedoraproject.org/packages/kernel/7.5.0/0.rc0.261223g204d9a62039b.1.fc46/data/signed/91211fce/src/kernel-7.5.0-0.rc0.261223g204d9a62039b.1.fc46.src.rpm
+sha256: a2c02dcd39483a4feba26c33d9f01fa872bb5148a114ad13543ac019cd39b9d6
+key: /usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-46-primary
+fingerprint: d924b10d3e810dabdd8b56b596e7e91491211fce
+revision: 2
+spec_patches:
+  - file: patches/teamsbc-build.patch
+    reason: Build the stock kernel without the debug variant, tools, selftests, docs, internal maps or prebuilt UKIs.
+    upstream: local
+    status: permanent
+    remove_when: Fedora builds only the kernel packages needed by TeamSBC by default.

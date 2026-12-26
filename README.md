@@ -35,6 +35,7 @@ The `firmware` repository contains firmware for various boards currently it cont
 
 The `rebuild` repository holds Fedora rebuilds for TeamSBC changes. These packages are often rebuilt because we want things to be packaged differently from upstream, more often than not to experiment with a change that is to be proposed in Fedora.
 
+- `kernel`
 - `selinux-policy`
 
 ## Package Signing
