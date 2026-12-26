@@ -50,7 +50,8 @@ jobs:
             version: 46
             arch: aarch64
             runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.build.runner }}
+    # sha512hmac failed during x86_64 kernel builds on ubuntu-latest.
+    runs-on: ${{ matrix.repository == 'rebuild' && matrix.build.arch == 'x86_64' && 'ubuntu-24.04' || matrix.build.runner }}
     container:
       image: ghcr.io/teamsbc/ci-packages:${{ matrix.build.distro }}-${{ matrix.build.version }}
     env:

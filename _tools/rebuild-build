@@ -8,6 +8,14 @@ trap 'rm -rf "$top"' EXIT
 
 src=$("$(dirname "$0")/rebuild-prepare" "$manifest" "$top/prepared")
 dnf -y builddep "$src"
+# Fedora runs sha512hmac after compilation. Check the build environment first.
+name=$(rpm -qp --qf '%{NAME}' "$src")
+if [[ $name == kernel ]]; then
+    if ! sha512hmac "$(command -v sha512hmac)" >/dev/null; then
+        echo "Kernel build requires working sha512hmac in the build container (host $(uname -r))." >&2
+        exit 1
+    fi
+fi
 rpmbuild --define "_topdir $top" -ra "$src"
 
 # Require both output types. Never pass the cached Fedora input to signing.
