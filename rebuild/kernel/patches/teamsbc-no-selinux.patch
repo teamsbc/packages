@@ -1,0 +1,7 @@
+--- a/kernel.spec
++++ b/kernel.spec
+@@ -2053,2 +2053,4 @@
+ cp %{SOURCE3001} partial-kernel-local-debug-snip.config
++cat %{SOURCE9000} >> partial-kernel-local-snip.config
++cat %{SOURCE9000} >> partial-kernel-local-debug-snip.config
+ FLAVOR=%{primary_target} SPECPACKAGE_NAME=%{name} SPECVERSION=%{specversion} SPECRPMVERSION=%{specrpmversion} ./generate_all_configs.sh

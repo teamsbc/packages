@@ -6,10 +6,21 @@ url: https://kojipkgs.fedoraproject.org/packages/kernel/7.5.0/0.rc0.261224ga7954
 sha256: 6e275fe54ed43355501e89df548b5088868d4428b7aac310c5651df44a52801a
 key: /usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-46-primary
 fingerprint: d924b10d3e810dabdd8b56b596e7e91491211fce
-revision: 1
+revision: 2
 spec_patches:
   - file: patches/teamsbc-build.patch
     reason: Build the stock kernel without the debug variant, tools, selftests, docs, internal maps or prebuilt UKIs.
     upstream: local
     status: permanent
     remove_when: Fedora builds only the kernel packages needed by TeamSBC by default.
+  - file: patches/teamsbc-no-selinux.patch
+    reason: Merge the TeamSBC configuration into Fedora's kernel-local snippets during preparation.
+    upstream: local
+    status: temporary
+    remove_when: The SELinux-free kernel experiment ends.
+sources:
+  - file: sources/teamsbc-no-selinux.config
+    reason: Build without SELinux while retaining network security marking and selecting DAC as the default.
+    upstream: local
+    status: temporary
+    remove_when: The SELinux-free kernel experiment ends.
