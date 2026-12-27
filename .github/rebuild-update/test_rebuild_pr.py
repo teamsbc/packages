@@ -23,9 +23,9 @@ class PullRequestTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.directory = Path(temp.name) / "selinux-policy"
+        self.directory = Path(temp.name) / "kernel"
         self.directory.mkdir()
-        self.pin = root / "rebuild/selinux-policy/package.yaml"
+        self.pin = root / "rebuild/kernel/package.yaml"
         self.old = self.pin.read_text()
         self.new = self.bump("2.fc46")
         (self.directory / "package.yaml").write_text(self.new)
@@ -40,7 +40,7 @@ class PullRequestTests(unittest.TestCase):
         self.main = {"object": {"sha": "main"}}
         self.refs = [
             {
-                "ref": "refs/heads/rebuild-update/selinux-policy",
+                "ref": "refs/heads/rebuild-update/kernel",
                 "object": {"sha": "head"},
             }
         ]
@@ -83,7 +83,7 @@ class PullRequestTests(unittest.TestCase):
             self.refs,
             self.comparison,
             blob(self.new),
-            [{"title": "rebuild: update selinux-policy to 1:1-2.fc46"}],
+            [{"title": "rebuild: update kernel to 1:1-2.fc46"}],
         ]
         publish(self.pin, self.directory, "main")
         self.assertTrue(all(c.args[0] == "GET" for c in self.api.call_args_list))

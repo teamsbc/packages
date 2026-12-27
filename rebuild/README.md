@@ -11,7 +11,7 @@ with rpm-build, python3-pyyaml, fedora-gpg-keys, curl, patch and dnf5-plugins.
 The command installs build dependencies in the container.
 
 ```bash
-_tools/rebuild-build rebuild/selinux-policy/package.yaml /tmp/rebuild-rpms
+_tools/rebuild-build rebuild/kernel/package.yaml /tmp/rebuild-rpms
 ```
 
 The build runs `_tools/rebuild-prepare`, installs build dependencies from the
@@ -56,7 +56,7 @@ dependencies above, DNF5, python3-rpm and the Fedora source repository configure
 Even a dry run can execute the spec's `%prep` when testing patches.
 
 ```bash
-_tools/rebuild-update --fedora 46 rebuild/selinux-policy/package.yaml
+_tools/rebuild-update --fedora 46 rebuild/kernel/package.yaml
 ```
 
 The updater queries only `fedora-source` for the specified release. You can
@@ -76,8 +76,8 @@ obsolete patches upstream and rebase conflicts manually.
 To repeat discovery and write the pin after successful validation, run
 
 ```bash
-_tools/rebuild-update --fedora 46 --write rebuild/selinux-policy/package.yaml
-git diff -- rebuild/selinux-policy/package.yaml
+_tools/rebuild-update --fedora 46 --write rebuild/kernel/package.yaml
+git diff -- rebuild/kernel/package.yaml
 ```
 
 The new pin resets the TeamSBC revision to 1 and preserves local patch entries.
@@ -87,11 +87,10 @@ CI build separately to test the binary RPMs. The updater publishes nothing.
 ## Prepare a standalone SRPM
 
 Keep each Fedora source pin in its own package directory. See the
-[kernel](kernel/package.yaml) and [SELinux policy](selinux-policy/package.yaml) pins.
+[kernel](kernel/package.yaml) pin.
 The `release` is Fedora's complete release including the distribution tag.
 Start `revision` at 1 for each new Fedora build and increment it for each
-local change. For example, `1.fc46` becomes `1.fc46.teamsbc.1`. The SELinux
-package currently changes only the release. Its policy comes from Fedora.
+local change. For example, `1.fc46` becomes `1.fc46.teamsbc.1`.
 
 Run preparation in a disposable Fedora environment. RPM expands macros
 and preparation can execute the spec's `%prep` script. Install any tools
@@ -100,7 +99,7 @@ previously verified cached Fedora SRPM. This flag controls the fetcher only.
 
 ```bash
 work=$(mktemp -d)
-src=$(_tools/rebuild-prepare rebuild/selinux-policy/package.yaml "$work")
+src=$(_tools/rebuild-prepare rebuild/kernel/package.yaml "$work")
 mock -r fedora-rawhide-x86_64 --uniqueext=teamsbc-rebuild \
     --resultdir="$work/result" --rebuild "$src"
 ```
@@ -149,7 +148,7 @@ and removal condition current when refreshing pins. Run the offline tests
 with `python3 -m unittest discover -s .github/scripts/tests` on Fedora with
 the Python RPM bindings and PyYAML installed.
 
-## Rebuilding the Fedora SELinux policy baseline
+## Rebuilding the unmodified Fedora SRPM
 
 Run from the packages repository root on x86_64 Fedora with Mock access,
 a Fedora 46 Rawhide Mock configuration, Fedora 46 public key, curl,
@@ -161,9 +160,9 @@ set -e
 work=$(mktemp -d)
 echo "$work"
 grep releasever /etc/mock/templates/fedora-rawhide.tpl
-src=$(_tools/rebuild-fetch rebuild/selinux-policy/package.yaml)
-_tools/rebuild-fetch --offline rebuild/selinux-policy/package.yaml
-time mock -r fedora-rawhide-x86_64 --uniqueext=teamsbc-policy \
+src=$(_tools/rebuild-fetch rebuild/kernel/package.yaml)
+_tools/rebuild-fetch --offline rebuild/kernel/package.yaml
+time mock -r fedora-rawhide-x86_64 --uniqueext=teamsbc-fedora \
     --resultdir="$work/result" --rebuild "$src"
 ```
 
@@ -176,16 +175,10 @@ and state.log alongside the RPMs. Use a distinct Mock suffix for concurrent runs
 
 ## Compare with Fedora
 
-For the initial 45.34-1.fc46 pin, download all seven binary RPMs from Fedora's
-signed Koji directory while available. Use a fresh reference directory.
+Download the matching signed Fedora binary RPMs for the build architecture
+and noarch into a fresh `$work/fedora` directory. Verify them before comparing.
 
 ```bash
-mkdir "$work/fedora"
-url=https://kojipkgs.fedoraproject.org/packages/selinux-policy/45.34/1.fc46/data/signed/91211fce/noarch
-for suffix in '' -devel -doc -minimum -mls -sandbox -targeted; do
-    file="selinux-policy$suffix-45.34-1.fc46.noarch.rpm"
-    curl -fsSL "$url/$file" -o "$work/fedora/$file"
-done
 rpmkeys --dbpath="$work/keys" --import /usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-46-primary
 rpmkeys --dbpath="$work/keys" -Kv "$work"/fedora/*.rpm
 _tools/rebuild-compare "$work/fedora" "$work/result"
