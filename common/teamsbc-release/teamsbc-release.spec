@@ -3,10 +3,11 @@
 
 Name:           teamsbc-release
 Version:        %{dist_version}
-Release:        37
+Release:        38
 Summary:        TeamSBC release files
 
 License:        MIT
+BuildRequires:  systemd-rpm-macros
 
 Provides: teamsbc-release = %{version}-%{release}
 Provides: teamsbc-release-variant = %{version}-%{release}
@@ -28,6 +29,7 @@ Recommends: teamsbc-release-identity-basic
 
 Source10: 90-default.preset
 Source11: 99-default-disable.preset
+Source12: teamsbc-release.conf
 
 %description
 TeamSBC release files
@@ -93,6 +95,7 @@ itself as TeamSBC Makalu.
 %build
 
 %install
+install -Dm0644 %{SOURCE12} -t %{buildroot}%{_tmpfilesdir}/
 install -d %{buildroot}%{_prefix}/lib
 echo "TeamSBC release %{version}" > %{buildroot}%{_prefix}/lib/fedora-release
 echo "cpe:/o:teamsbc:%{version}" > %{buildroot}%{_prefix}/lib/system-release-cpe
@@ -170,6 +173,7 @@ install -Dm0644 %{SOURCE10} -t %{buildroot}%{_prefix}/lib/systemd/system-preset/
 install -Dm0644 %{SOURCE11} -t %{buildroot}%{_prefix}/lib/systemd/system-preset/
 
 %files common
+%{_tmpfilesdir}/teamsbc-release.conf
 %{_prefix}/lib/fedora-release
 %{_prefix}/lib/system-release-cpe
 %{_sysconfdir}/os-release
@@ -239,6 +243,9 @@ if image_id or image_version then
 end
 
 %changelog
+* Mon Dec 28 2026 TeamSBC - %{fedora}-38
+- Create missing release information links on first boot with tmpfiles.
+
 * Mon Dec 28 2026 TeamSBC - %{fedora}-37
 - Mount Makalu root writable so systemd can initialize an empty root.
 
