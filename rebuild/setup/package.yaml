@@ -1,0 +1,15 @@
+name: setup
+epoch: 0
+version: "2.15.1"
+release: 2.fc45
+url: https://kojipkgs.fedoraproject.org/packages/setup/2.15.1/2.fc45/data/signed/91211fce/src/setup-2.15.1-2.fc45.src.rpm
+sha256: 48403ece91fded723d09b81f03643dfe6883bde41c06ee920fc819fb26405ed8
+key: /usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-46-primary
+fingerprint: d924b10d3e810dabdd8b56b596e7e91491211fce
+revision: 1
+spec_patches:
+  - file: patches/factory-defaults.patch
+    reason: Populate missing shell and network defaults when Makalu boots with an empty /etc.
+    upstream: local
+    status: temporary
+    remove_when: Fedora setup supplies equivalent defaults for systems booting with an empty /etc.

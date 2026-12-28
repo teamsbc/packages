@@ -1,0 +1,24 @@
+--- a/setup.spec
++++ b/setup.spec
+@@ -100,6 +100,13 @@
+ echo "d /run/motd.d 0755 root root -" >>%{buildroot}%{_tmpfilesdir}/%{name}.conf
+ chmod 0644 %{buildroot}%{_tmpfilesdir}/%{name}.conf
+ 
++# Seed individual files on images that start with an empty /etc.
++install -d %{buildroot}%{_datadir}/factory/etc
++for file in profile bashrc inputrc shells hosts host.conf networks protocols services filesystems environment; do
++    install -m 0644 %{buildroot}/etc/$file %{buildroot}%{_datadir}/factory/etc/$file
++    echo "C /etc/$file - - - -" >>%{buildroot}%{_tmpfilesdir}/%{name}.conf
++done
++
+ # Install yum protection config. Old location in /etc.
+ mkdir -p %{buildroot}/etc/dnf/protected.d/
+ echo "setup" >%{buildroot}/etc/dnf/protected.d/setup.conf
+@@ -148,6 +155,7 @@
+ end
+ 
+ %files
++%{_datadir}/factory/etc/*
+ %license docs/COPYING
+ %doc docs/uidgid
+ %verify(not md5 size mtime) %config(noreplace) /etc/passwd
