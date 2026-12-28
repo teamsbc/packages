@@ -5,7 +5,7 @@
 
 Name:     teamsbc-uboot
 Version:  2027.01
-Release:  0.1%{?candidate:.%{candidate}}%{?dist}
+Release:  0.2%{?candidate:.%{candidate}}%{?dist}
 Summary:  U-Boot firmware images for TeamSBC
 License:  GPL-2.0-or-later AND LicenseRef-Callaway-BSD AND LGPL-2.1-or-later AND LGPL-2.0-or-later
 URL:      https://u-boot-project.org/
@@ -82,6 +82,20 @@ BuildArch: noarch
 %description radxa-zero-3
 U-Boot firmware image for Radxa Zero 3 (rk3566).
 
+%package radxa-rock-pi-e
+Summary:  U-Boot firmware for Radxa ROCK Pi E (DDR3)
+BuildArch: noarch
+
+%description radxa-rock-pi-e
+U-Boot firmware image for Radxa ROCK Pi E (rk3328) with DDR3 memory.
+
+%package radxa-rock-pi-e-v3
+Summary:  U-Boot firmware for Radxa ROCK Pi E V3 (DDR4)
+BuildArch: noarch
+
+%description radxa-rock-pi-e-v3
+U-Boot firmware image for Radxa ROCK Pi E V3 (rk3328) with DDR4 memory.
+
 %prep
 %setup -q -c -n %{name}-%{uboot_version}
 mv u-boot-v%{uboot_version} u-boot
@@ -123,6 +137,15 @@ BL31=/usr/share/arm-trusted-firmware/rk3568/bl31.elf \
 ROCKCHIP_TPL=%{SOURCE3} \
 %make_build -C u-boot HOSTCC="gcc $RPM_OPT_FLAGS" CROSS_COMPILE="" O="$PWD/builds/radxa-zero-3"
 
+# ROCK Pi E uses U-Boot TPL with DDR3 timings, V3 uses DDR4.
+for board in rock-pi-e rock-pi-e-v3; do
+  builddir="$PWD/builds/radxa-$board"
+  mkdir -p "$builddir"
+  make -C u-boot "${board}-rk3328_defconfig" O="$builddir"
+  BL31=/usr/share/arm-trusted-firmware/rk3328/bl31.elf \
+  %make_build -C u-boot HOSTCC="gcc $RPM_OPT_FLAGS" CROSS_COMPILE="" O="$builddir"
+done
+
 %install
 install -pDm 0644 builds/rpi4/u-boot.bin \
   %{buildroot}%{_datadir}/%{name}/rpi4/u-boot.bin
@@ -131,9 +154,10 @@ install -pDm 0644 builds/rpi5/u-boot.bin \
 install -pDm 0644 builds/rpi4/letstrust-tpm-spi-gpio.dtbo \
   %{buildroot}%{_datadir}/%{name}/rpi4/letstrust-tpm-spi-gpio.dtbo
 
-# Radxa Zero 3
-install -pDm 0644 builds/radxa-zero-3/u-boot-rockchip.bin \
-  %{buildroot}%{_datadir}/%{name}/radxa-zero-3/u-boot-rockchip.bin
+for board in radxa-zero-3 radxa-rock-pi-e radxa-rock-pi-e-v3; do
+  install -pDm 0644 "builds/$board/u-boot-rockchip.bin" \
+    "%{buildroot}%{_datadir}/%{name}/$board/u-boot-rockchip.bin"
+done
 
 %files rpi4
 %license u-boot/Licenses/gpl-2.0.txt
@@ -157,7 +181,22 @@ install -pDm 0644 builds/radxa-zero-3/u-boot-rockchip.bin \
 %dir %{_datadir}/%{name}/radxa-zero-3/
 %{_datadir}/%{name}/radxa-zero-3/u-boot-rockchip.bin
 
+%files radxa-rock-pi-e
+%license u-boot/Licenses/gpl-2.0.txt
+%dir %{_datadir}/%{name}/
+%dir %{_datadir}/%{name}/radxa-rock-pi-e/
+%{_datadir}/%{name}/radxa-rock-pi-e/u-boot-rockchip.bin
+
+%files radxa-rock-pi-e-v3
+%license u-boot/Licenses/gpl-2.0.txt
+%dir %{_datadir}/%{name}/
+%dir %{_datadir}/%{name}/radxa-rock-pi-e-v3/
+%{_datadir}/%{name}/radxa-rock-pi-e-v3/u-boot-rockchip.bin
+
 %changelog
+* Mon Dec 28 2026 Simon de Vlieger <cmdr@supakeen.com> - 2027.01-0.2.rc4
+- Add separate Radxa ROCK Pi E (DDR3) and ROCK Pi E V3 (DDR4) images.
+
 * Wed Dec 09 2026 Simon de Vlieger <cmdr@supakeen.com> - 2027.01-0.1.rc4
 - Update to U-Boot 2027.01 RC4.
 - Drop obsolete VBE, RPi NVMe, and boot partition patches now covered upstream.
