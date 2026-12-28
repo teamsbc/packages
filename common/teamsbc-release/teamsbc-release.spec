@@ -3,7 +3,7 @@
 
 Name:           teamsbc-release
 Version:        %{dist_version}
-Release:        36
+Release:        37
 Summary:        TeamSBC release files
 
 License:        MIT
@@ -112,7 +112,7 @@ echo "layout=uki" > %{buildroot}%{_prefix}/lib/kernel/install.conf.d/20-teamsbc.
 echo "entry_name_format=%%M_%%A" >> %{buildroot}%{_prefix}/lib/kernel/install.conf.d/20-teamsbc.conf.makalu
 echo "initrd_generator=dracut" >> %{buildroot}%{_prefix}/lib/kernel/install.conf.d/20-teamsbc.conf.makalu
 echo "uki_generator=ukify" >> %{buildroot}%{_prefix}/lib/kernel/install.conf.d/20-teamsbc.conf.makalu
-echo "mount.usr=dissect" > %{buildroot}%{_prefix}/lib/kernel/cmdline.makalu
+echo "mount.usr=dissect rw" > %{buildroot}%{_prefix}/lib/kernel/cmdline.makalu
 
 install -d %{buildroot}%{_prefix}/lib/dracut/dracut.conf.d
 echo 'add_dracutmodules+=" systemd-sysext systemd-repart "' > %{buildroot}%{_prefix}/lib/dracut/dracut.conf.d/20-teamsbc.conf.makalu
@@ -239,6 +239,9 @@ if image_id or image_version then
 end
 
 %changelog
+* Mon Dec 28 2026 TeamSBC - %{fedora}-37
+- Mount Makalu root writable so systemd can initialize an empty root.
+
 * Mon Dec 28 2026 TeamSBC - %{fedora}-36
 - Include systemd-repart in Makalu initrds.
 
