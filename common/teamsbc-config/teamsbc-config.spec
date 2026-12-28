@@ -2,7 +2,7 @@
 
 Name:           teamsbc-config
 Version:        %{dist_version}
-Release:        27
+Release:        28
 Summary:        Fedora TeamSBC Remix package repositories
 
 License:        MIT
@@ -159,6 +159,10 @@ Partition definitions for teamsbc-makalu-rpi5.
 %build
 
 %install
+# pam_namespace needs a config file even on a freshly created root.
+install -d %{buildroot}%{_tmpfilesdir}
+echo "f /etc/security/namespace.conf - - - -" > %{buildroot}%{_tmpfilesdir}/teamsbc-pam.conf
+
 install -d %{buildroot}%{_prefix}/lib/repart.d
 
 # Each image/architecture selects its complete set of definitions. A source
@@ -318,6 +322,7 @@ sed -i -e 's/@@BASEARCH@@/%{_arch}/g' \
 %endif
 
 %files makalu
+%{_tmpfilesdir}/teamsbc-pam.conf
 %dir %{_prefix}/lib/sysupdate.d
 
 %{_prefix}/lib/sysupdate.d/10-uki.transfer.makalu
@@ -419,6 +424,9 @@ if image_id then
 end
 
 %changelog
+* Mon Dec 28 2026 TeamSBC - %{fedora}-28
+- Create an empty namespace.conf on Makalu when missing for pam_namespace.
+
 * Mon Dec 28 2026 Simon de Vlieger <cmdr@supakeen.com> - %{fedora}-27
 - Split Makalu repart definitions by image target and architecture.
 - Use a 256 MiB ESP and two 512 MiB /usr slots on x86_64 virt.
