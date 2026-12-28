@@ -1,0 +1,13 @@
+[Unit]
+Description=Regenerate CA trust bundles
+DefaultDependencies=no
+ConditionNeedsUpdate=|/etc
+# Also repair a missing bundle if /etc was already marked up to date.
+ConditionFileNotEmpty=|!/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
+After=systemd-tmpfiles-setup.service
+Before=systemd-update-done.service sysinit.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/update-ca-trust extract

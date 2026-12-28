@@ -2,11 +2,12 @@
 
 Name:           teamsbc-config
 Version:        %{dist_version}
-Release:        29
+Release:        30
 Summary:        Fedora TeamSBC Remix package repositories
 
 License:        MIT
 BuildRequires:  gnupg2
+BuildRequires:  systemd-rpm-macros
 
 Provides:       teamsbc-config(%{version}) = %{release}
 Requires:       system-release(%{version})
@@ -93,6 +94,8 @@ Source81:       pv.feature.makalu
 Source82:       00-esp.conf.makalu-virt.x86_64
 Source83:       30-usr.conf.makalu-virt.x86_64
 Source84:       31-usr.conf.makalu-virt.x86_64
+Source85:       teamsbc-ca-trust.service
+Source86:       teamsbc-ca-trust.conf
 
 Requires:       teamsbc-config-common = %{version}-%{release}
 
@@ -117,6 +120,8 @@ Provides:  systemd-import-keys
 Conflicts: systemd-import-keys
 
 Requires: teamsbc-config-common
+Requires: ca-certificates
+Requires: findutils
 
 %description makalu
 Configuration files specific to the Makalu TeamSBC variant.
@@ -162,6 +167,10 @@ Partition definitions for teamsbc-makalu-rpi5.
 # pam_namespace needs a config file even on a freshly created root.
 install -d %{buildroot}%{_tmpfilesdir}
 echo "f /etc/security/namespace.conf - - - -" > %{buildroot}%{_tmpfilesdir}/teamsbc-pam.conf
+install -m 644 %{SOURCE86} %{buildroot}%{_tmpfilesdir}/teamsbc-ca-trust.conf
+install -d %{buildroot}%{_unitdir}/sysinit.target.wants
+install -m 644 %{SOURCE85} %{buildroot}%{_unitdir}/teamsbc-ca-trust.service
+ln -s ../teamsbc-ca-trust.service %{buildroot}%{_unitdir}/sysinit.target.wants/teamsbc-ca-trust.service
 
 install -d %{buildroot}%{_prefix}/lib/repart.d
 
@@ -322,6 +331,9 @@ sed -i -e 's/@@BASEARCH@@/%{_arch}/g' \
 %endif
 
 %files makalu
+%{_tmpfilesdir}/teamsbc-ca-trust.conf
+%{_unitdir}/teamsbc-ca-trust.service
+%{_unitdir}/sysinit.target.wants/teamsbc-ca-trust.service
 %{_tmpfilesdir}/teamsbc-pam.conf
 %dir %{_prefix}/lib/sysupdate.d
 
@@ -424,6 +436,9 @@ if image_id then
 end
 
 %changelog
+* Mon Dec 28 2026 TeamSBC - %{fedora}-30
+- Regenerate Makalu CA trust on first boot and after OS updates.
+
 * Mon Dec 28 2026 TeamSBC - %{fedora}-29
 - Recreate only the Makalu root partition on factory reset.
 
