@@ -2,7 +2,7 @@
 
 Name:           teamsbc-config
 Version:        %{dist_version}
-Release:        28
+Release:        29
 Summary:        Fedora TeamSBC Remix package repositories
 
 License:        MIT
@@ -424,6 +424,9 @@ if image_id then
 end
 
 %changelog
+* Mon Dec 28 2026 TeamSBC - %{fedora}-29
+- Recreate only the Makalu root partition on factory reset.
+
 * Mon Dec 28 2026 TeamSBC - %{fedora}-28
 - Create an empty namespace.conf on Makalu when missing for pam_namespace.
 
