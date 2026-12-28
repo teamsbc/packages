@@ -3,7 +3,7 @@
 
 Name:           teamsbc-release
 Version:        %{dist_version}
-Release:        35
+Release:        36
 Summary:        TeamSBC release files
 
 License:        MIT
@@ -115,7 +115,7 @@ echo "uki_generator=ukify" >> %{buildroot}%{_prefix}/lib/kernel/install.conf.d/2
 echo "mount.usr=dissect" > %{buildroot}%{_prefix}/lib/kernel/cmdline.makalu
 
 install -d %{buildroot}%{_prefix}/lib/dracut/dracut.conf.d
-echo 'add_dracutmodules+=" systemd-sysext "' > %{buildroot}%{_prefix}/lib/dracut/dracut.conf.d/20-teamsbc-sysext.conf.makalu
+echo 'add_dracutmodules+=" systemd-sysext systemd-repart "' > %{buildroot}%{_prefix}/lib/dracut/dracut.conf.d/20-teamsbc.conf.makalu
 
 # /etc/os-release
 cat <<EOF >os-release
@@ -199,7 +199,7 @@ install -Dm0644 %{SOURCE11} -t %{buildroot}%{_prefix}/lib/systemd/system-preset/
 %{_prefix}/lib/os-release.makalu
 %{_prefix}/lib/kernel/install.conf.d/20-teamsbc.conf.makalu
 %{_prefix}/lib/kernel/cmdline.makalu
-%{_prefix}/lib/dracut/dracut.conf.d/20-teamsbc-sysext.conf.makalu
+%{_prefix}/lib/dracut/dracut.conf.d/20-teamsbc.conf.makalu
 
 %post common -p <lua>
 local image_id = os.getenv("IMAGE_ID")
@@ -239,6 +239,9 @@ if image_id or image_version then
 end
 
 %changelog
+* Mon Dec 28 2026 TeamSBC - %{fedora}-36
+- Include systemd-repart in Makalu initrds.
+
 * Wed Nov 11 2026 TeamSBC - %{fedora}-35
 - Drop the dependency on TeamSBC repository configuration.
 
