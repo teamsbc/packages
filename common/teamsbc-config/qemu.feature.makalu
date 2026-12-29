@@ -1,0 +1,4 @@
+[Feature]
+Description=Run headless virtual machines with QEMU and manage disk images
+Documentation=https://www.qemu.org/docs/master/
+Enabled=false

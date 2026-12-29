@@ -2,7 +2,7 @@
 
 Name:           teamsbc-config
 Version:        %{dist_version}
-Release:        30
+Release:        31
 Summary:        Fedora TeamSBC Remix package repositories
 
 License:        MIT
@@ -96,6 +96,8 @@ Source83:       30-usr.conf.makalu-virt.x86_64
 Source84:       31-usr.conf.makalu-virt.x86_64
 Source85:       teamsbc-ca-trust.service
 Source86:       teamsbc-ca-trust.conf
+Source87:       30-qemu.transfer.makalu
+Source88:       qemu.feature.makalu
 
 Requires:       teamsbc-config-common = %{version}-%{release}
 
@@ -269,7 +271,9 @@ install -m 644 %{_sourcedir}/mtr.feature.makalu %{buildroot}%{_prefix}/lib/sysup
 install -m 644 %{_sourcedir}/30-tree.transfer.makalu %{buildroot}%{_prefix}/lib/sysupdate.d/30-tree.transfer.makalu
 install -m 644 %{_sourcedir}/tree.feature.makalu %{buildroot}%{_prefix}/lib/sysupdate.d/tree.feature.makalu
 install -m 644 %{_sourcedir}/30-pv.transfer.makalu %{buildroot}%{_prefix}/lib/sysupdate.d/30-pv.transfer.makalu
+install -m 644 %{_sourcedir}/30-qemu.transfer.makalu %{buildroot}%{_prefix}/lib/sysupdate.d/30-qemu.transfer.makalu
 install -m 644 %{_sourcedir}/pv.feature.makalu %{buildroot}%{_prefix}/lib/sysupdate.d/pv.feature.makalu
+install -m 644 %{_sourcedir}/qemu.feature.makalu %{buildroot}%{_prefix}/lib/sysupdate.d/qemu.feature.makalu
 
 install -d %{buildroot}%{_prefix}/lib/systemd
 gpg --dearmor < %{_sourcedir}/RPM-GPG-KEY-teamsbc > %{buildroot}%{_prefix}/lib/systemd/import-pubring.pgp
@@ -311,7 +315,8 @@ sed -i -e 's/@@BASEARCH@@/%{_arch}/g' \
        %{buildroot}%{_prefix}/lib/sysupdate.d/30-file.transfer.makalu \
        %{buildroot}%{_prefix}/lib/sysupdate.d/30-mtr.transfer.makalu \
        %{buildroot}%{_prefix}/lib/sysupdate.d/30-tree.transfer.makalu \
-       %{buildroot}%{_prefix}/lib/sysupdate.d/30-pv.transfer.makalu
+       %{buildroot}%{_prefix}/lib/sysupdate.d/30-pv.transfer.makalu \
+       %{buildroot}%{_prefix}/lib/sysupdate.d/30-qemu.transfer.makalu
 
 %check
 
@@ -411,6 +416,8 @@ sed -i -e 's/@@BASEARCH@@/%{_arch}/g' \
 %{_prefix}/lib/sysupdate.d/tree.feature.makalu
 %{_prefix}/lib/sysupdate.d/30-pv.transfer.makalu
 %{_prefix}/lib/sysupdate.d/pv.feature.makalu
+%{_prefix}/lib/sysupdate.d/30-qemu.transfer.makalu
+%{_prefix}/lib/sysupdate.d/qemu.feature.makalu
 %{_prefix}/lib/systemd/import-pubring.pgp
 
 %post makalu -p <lua>
@@ -418,7 +425,7 @@ local image_id = os.getenv("IMAGE_ID")
 if image_id then
     local sysupdate_dir = rpm.expand("%{_prefix}") .. "/lib/sysupdate.d/"
     local transfers = {"10-uki.transfer", "20-usr.transfer", "30-tmux.transfer", "30-screen.transfer", "30-weechat.transfer", "30-usbutils.transfer", "30-pciutils.transfer", "30-lsof.transfer", "30-strace.transfer", "30-mosquitto.transfer", "30-copyparty.transfer", "30-haproxy.transfer", "30-lm-sensors.transfer", "30-jq.transfer", "30-tcpdump.transfer", "30-htop.transfer", "30-iperf3.transfer", "30-ethtool.transfer", "30-smartmontools.transfer", "30-nvme-cli.transfer", "30-bind-utils.transfer", "30-ripgrep.transfer", "30-nmap.transfer", "30-fio.transfer", "30-i2c-tools.transfer", "30-bpftrace.transfer", "30-i2c-display.transfer", "30-podman.transfer", "30-valkey.transfer", "30-cockpit.transfer",
-        "30-tar.transfer", "30-rsync.transfer", "30-zip.transfer", "30-unzip.transfer", "30-file.transfer", "30-mtr.transfer", "30-tree.transfer", "30-pv.transfer"}
+        "30-tar.transfer", "30-rsync.transfer", "30-zip.transfer", "30-unzip.transfer", "30-file.transfer", "30-mtr.transfer", "30-tree.transfer", "30-pv.transfer", "30-qemu.transfer"}
     for _, name in ipairs(transfers) do
         local path = sysupdate_dir .. name
         local f = io.open(path, "r")
@@ -436,6 +443,9 @@ if image_id then
 end
 
 %changelog
+* Tue Dec 29 2026 TeamSBC - %{fedora}-31
+- Add the optional headless QEMU system extension.
+
 * Mon Dec 28 2026 TeamSBC - %{fedora}-30
 - Regenerate Makalu CA trust on first boot and after OS updates.
 
