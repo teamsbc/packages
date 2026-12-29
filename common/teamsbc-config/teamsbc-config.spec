@@ -2,7 +2,7 @@
 
 Name:           teamsbc-config
 Version:        %{dist_version}
-Release:        31
+Release:        32
 Summary:        Fedora TeamSBC Remix package repositories
 
 License:        MIT
@@ -91,9 +91,9 @@ Source78:       30-tree.transfer.makalu
 Source79:       tree.feature.makalu
 Source80:       30-pv.transfer.makalu
 Source81:       pv.feature.makalu
-Source82:       00-esp.conf.makalu-virt.x86_64
-Source83:       30-usr.conf.makalu-virt.x86_64
-Source84:       31-usr.conf.makalu-virt.x86_64
+Source82:       00-esp.conf.makalu-virt
+Source83:       30-usr.conf.makalu-virt
+Source84:       31-usr.conf.makalu-virt
 Source85:       teamsbc-ca-trust.service
 Source86:       teamsbc-ca-trust.conf
 Source87:       30-qemu.transfer.makalu
@@ -177,7 +177,7 @@ ln -s ../teamsbc-ca-trust.service %{buildroot}%{_unitdir}/sysinit.target.wants/t
 install -d %{buildroot}%{_prefix}/lib/repart.d
 
 # Each image/architecture selects its complete set of definitions. A source
-# such as 30-usr.conf.makalu-virt.x86_64 can replace the shared file in one
+# such as 30-usr.conf.makalu-virt can replace the shared file in one
 # list. RPM strips the temporary target suffix via RemovePathPostfixes.
 install_repart() {
     target=$1
@@ -188,13 +188,10 @@ install_repart() {
     done
 }
 
+install_repart virt %{SOURCE82} %{SOURCE83} %{SOURCE84} %{SOURCE6}
 %ifarch aarch64
-install_repart virt %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6}
 install_repart rpi4 %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6}
 install_repart rpi5 %{SOURCE3} %{SOURCE4} %{SOURCE5} %{SOURCE6}
-%else
-# x86_64
-install_repart virt %{SOURCE82} %{SOURCE83} %{SOURCE84} %{SOURCE6}
 %endif
 
 install -d %{buildroot}%{_prefix}/lib/sysupdate.d
@@ -443,6 +440,9 @@ if image_id then
 end
 
 %changelog
+* Tue Dec 29 2026 TeamSBC - %{fedora}-32
+- Use the same ESP and /usr slot sizes on both Makalu virt architectures.
+
 * Tue Dec 29 2026 TeamSBC - %{fedora}-31
 - Add the optional headless QEMU system extension.
 
