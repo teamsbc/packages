@@ -1,9 +1,9 @@
 name: kernel
 epoch: 0
 version: "7.5.0"
-release: 0.rc0.261230gec4bfec84a86.4.fc46
-url: https://kojipkgs.fedoraproject.org/packages/kernel/7.5.0/0.rc0.261230gec4bfec84a86.4.fc46/data/signed/91211fce/src/kernel-7.5.0-0.rc0.261230gec4bfec84a86.4.fc46.src.rpm
-sha256: 5fdf74938a8153fa6356bd33fef3fcb822b845c7dae5e6f0b7d608cd4ee9d1aa
+release: 0.rc0.261231gf69035c81d74.6.fc46
+url: https://kojipkgs.fedoraproject.org/packages/kernel/7.5.0/0.rc0.261231gf69035c81d74.6.fc46/data/signed/91211fce/src/kernel-7.5.0-0.rc0.261231gf69035c81d74.6.fc46.src.rpm
+sha256: 4fad85eb0ec4f1eda1ba0ed4440d4bd77f3d6c8d85175de898dd4343e6fc7ec1
 key: /usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-46-primary
 fingerprint: d924b10d3e810dabdd8b56b596e7e91491211fce
 revision: 1
