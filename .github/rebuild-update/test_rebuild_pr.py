@@ -56,7 +56,7 @@ class PullRequestTests(unittest.TestCase):
         return updater["render"](self.old, dict(change, sha256="a" * 64))
 
     def test_create(self):
-        self.api.side_effect = [self.main, [], {}, blob(self.old), {}, [], {}]
+        self.api.side_effect = [self.main, [], {}, [], blob(self.old), {}, {}]
         publish(self.pin, self.directory, "main")
         writes = [c for c in self.api.call_args_list if c.args[0] != "GET"]
         self.assertEqual([c.args[0] for c in writes], ["POST", "PUT", "POST"])
@@ -64,14 +64,48 @@ class PullRequestTests(unittest.TestCase):
         self.assertEqual(writes[2].kwargs["base"], "main")
         self.assertIn("diff &lt;spec&gt;", writes[2].kwargs["body"])
 
+    def test_closed_pr_restarts_from_main(self):
+        self.api.side_effect = [
+            self.main,
+            self.refs,
+            self.comparison,
+            [],
+            self.refs[0],
+            {},
+            blob(self.old),
+            {},
+            {},
+        ]
+        publish(self.pin, self.directory, "main")
+        calls = self.api.call_args_list
+        self.assertEqual(
+            calls[5].args, ("PATCH", "git/refs/heads/rebuild-update/kernel")
+        )
+        self.assertEqual(calls[5].kwargs, {"sha": "main", "force": True})
+        self.assertEqual(calls[6].args, ("GET", f"contents/{self.pin}?ref=main"))
+        self.assertEqual(calls[7].args, ("PUT", f"contents/{self.pin}"))
+        self.assertEqual(calls[8].args, ("POST", "pulls"))
+
+    def test_branch_changed_before_reset(self):
+        self.api.side_effect = [
+            self.main,
+            self.refs,
+            self.comparison,
+            [],
+            {"object": {"sha": "other"}},
+        ]
+        with self.assertRaisesRegex(ValueError, "changed during validation"):
+            publish(self.pin, self.directory, "main")
+        self.assertTrue(all(c.args[0] == "GET" for c in self.api.call_args_list))
+
     def test_refresh(self):
         self.api.side_effect = [
             self.main,
             self.refs,
             self.comparison,
+            [{"number": 7}],
             blob(self.bump("1.fc46")),
             {},
-            [{"number": 7}],
             {},
         ]
         publish(self.pin, self.directory, "main")
@@ -82,8 +116,8 @@ class PullRequestTests(unittest.TestCase):
             self.main,
             self.refs,
             self.comparison,
-            blob(self.new),
             [{"title": "rebuild: update kernel to 1:1-2.fc46"}],
+            blob(self.new),
         ]
         publish(self.pin, self.directory, "main")
         self.assertTrue(all(c.args[0] == "GET" for c in self.api.call_args_list))
@@ -105,6 +139,7 @@ class PullRequestTests(unittest.TestCase):
             self.main,
             self.refs,
             self.comparison,
+            [{"number": 7}],
             blob(self.bump("3.fc46")),
         ]
         with self.assertRaisesRegex(ValueError, "downgrade"):

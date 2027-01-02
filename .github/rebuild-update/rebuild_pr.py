@@ -104,6 +104,15 @@ def publish(pin, directory, sha):
             or any(f["filename"] != str(pin) for f in comparison["files"])
         ):
             raise ValueError(f"Manual changes on {branch}. Review before refreshing.")
+    pulls = api("GET", f"pulls?state=open&base=main&head={owner}:{ref}")
+    # A squash or rebase can leave the previous bot commits off main.
+    # Start a new PR from main even when the stale tip already has this pin.
+    if not pulls and head != sha:
+        target = f"git/ref/heads/{branch}"
+        if api("GET", target)["object"]["sha"] != head:
+            raise ValueError(f"{branch} changed during validation. Rerun the workflow.")
+        api("PATCH", f"git/refs/heads/{branch}", sha=sha, force=True)
+        head = sha
     path = f"contents/{pin}"
     current = api("GET", f"{path}?ref={head}")
     previous = base64.b64decode(current["content"])
@@ -119,7 +128,6 @@ def publish(pin, directory, sha):
             sha=current["sha"],
             content=base64.b64encode(content).decode(),
         )
-    pulls = api("GET", f"pulls?state=open&base=main&head={owner}:{ref}")
     if not pulls:
         api("POST", "pulls", base="main", head=branch, title=title, body=body)
     elif previous != content or pulls[0]["title"] != title:
